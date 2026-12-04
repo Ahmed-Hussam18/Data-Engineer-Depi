@@ -168,6 +168,35 @@ This is **not database replication**: the demo database is a frozen snapshot res
 - Source/API failure (Metro, FX/Gold API, World Bank, or CBE) does **not** trigger database failover: a failed extraction does not replace the last successful warehouse snapshot; the existing primary DWH snapshot remains the source of truth.
 - The demo archive is restored only when the `demo-pgdata` volume is empty. Replacing the file on disk does not overwrite an already initialized demo database. If the first restore fails, correct the archive and remove **only the demo volume** before retrying; never remove the primary `pgdata` volume. In PowerShell, identify the exact volume with `docker volume ls` (the name ends in `_demo-pgdata`) and remove only that volume after stopping the demo service.
 
+## Upgrading the Grafana views on existing volumes
+
+Apply the primary migration and, if you use Demo Failover, the demo migration
+before recreating Grafana with the updated dashboards. The two migrations
+install the same views using the owner appropriate for each database.
+
+```powershell
+docker compose exec -T postgres psql -U eco_admin -d eco -f /sql/migrations/2026-12-04_add_indicator_views.sql
+```
+
+For an **existing** demo volume, recreate the demo container to pick up the
+new SQL mount, then run its migration. Fresh demo restores install the views
+automatically.
+
+```powershell
+docker compose --profile demo-failover up -d --no-deps demo-postgres
+docker compose --profile demo-failover ps demo-postgres
+# Continue once demo-postgres is healthy.
+docker compose --profile demo-failover exec -T demo-postgres psql -U eco_admin -d eco -f /sql/migrations/2026-12-04_add_demo_indicator_views.sql
+```
+
+Use the PostgreSQL user and database from your `.env` if they differ from
+`eco_admin` and `eco`. Both migrations can be rerun and keep the existing data.
+After the migrations succeed, reload the dashboards:
+
+```powershell
+docker compose up -d --no-deps --force-recreate grafana
+```
+
 ## Verified end-to-end failover test (2026-12-03/04)
 
 Executed on branch `feature/demo-backup-failover` @ `0574f2e` (workstation with

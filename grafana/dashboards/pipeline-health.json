@@ -89,7 +89,7 @@
         {
           "refId": "A",
           "format": "table",
-          "rawSql": "WITH causes AS (SELECT source || ' / ' || stage || ' / ' || reason AS cause, COUNT(*) AS rejected_count FROM serving.v_rejected_summary GROUP BY 1) SELECT cause, rejected_count FROM causes UNION ALL SELECT 'No rejected records' AS cause, 0 AS rejected_count WHERE NOT EXISTS (SELECT 1 FROM causes) ORDER BY rejected_count DESC, cause;"
+          "rawSql": "WITH causes AS (SELECT source || ' / ' || stage || ' / ' || reason AS cause, SUM(rejected_count)::bigint AS rejected_count FROM serving.v_rejected_summary GROUP BY 1) SELECT cause, rejected_count FROM causes UNION ALL SELECT 'No rejected records' AS cause, 0 AS rejected_count WHERE NOT EXISTS (SELECT 1 FROM causes) ORDER BY rejected_count DESC, cause;"
         }
       ],
       "options": {
