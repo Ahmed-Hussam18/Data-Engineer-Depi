@@ -48,6 +48,7 @@ jobs:
             -e POSTGRES_USER="$POSTGRES_USER" \
             -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
             -e POSTGRES_DB="$POSTGRES_DB" \
+            -v "$PWD/sql:/sql:ro" \
             postgres:16
           demo_dump="$RUNNER_TEMP/eco_demo_failover_ci.dump"
           cleanup() {
@@ -73,8 +74,19 @@ jobs:
           fi
 
           echo "Creating a tiny valid PostgreSQL custom dump for isolated failover testing..."
+          for schema_sql in 00_databases_roles.sql 10_schemas.sql 40_dwh.sql 50_ops.sql; do
+            timeout 20s docker exec failover-backup-seed psql -v ON_ERROR_STOP=1 \
+              -v etl_pw="$ETL_USER_PASSWORD" -v reader_pw="$READER_PASSWORD" \
+              -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "/sql/$schema_sql"
+          done
           timeout 20s docker exec -i failover-backup-seed psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<'SQL'
-          CREATE SCHEMA serving;
+          INSERT INTO dwh.dim_indicator (indicator_code, indicator_name, unit, frequency)
+          VALUES ('CPI_URBAN_INDEX', 'Urban CPI Index', 'index', 'monthly');
+          INSERT INTO dwh.fact_indicator
+              (indicator_key, source_key, country, period_year, period_month, value)
+          SELECT i.indicator_key, s.source_key, 'EGY', 2005, 7, 61.3
+          FROM dwh.dim_indicator i CROSS JOIN dwh.dim_source s
+          WHERE i.indicator_code = 'CPI_URBAN_INDEX' AND s.source_name = 'official_file';
           CREATE VIEW serving.v_latest_prices AS
             SELECT 'DEMO-1'::text AS product_id, 'static_site'::text AS source, 123.45::numeric AS price;
           CREATE VIEW serving.v_product_history AS
@@ -87,6 +99,7 @@ jobs:
           SQL
 
           timeout 20s docker exec failover-backup-seed pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc > "$demo_dump"
+          chmod 644 "$demo_dump" # CI fixture must be readable by PostgreSQL in the demo container.
           backup_sha="$(sha256sum "$demo_dump" | awk '{print toupper($1)}')"
           backup_size="$(wc -c < "$demo_dump" | tr -d '[:space:]')"
           export DEMO_BACKUP_PATH="$demo_dump"
@@ -191,6 +204,14 @@ jobs:
               exit 1
             }
           [[ "$direct_demo_result" == "DEMO-1" ]]
+
+          echo "Checking the new Grafana views on the restored demo..."
+          demo_views_result="$(timeout 15s docker run --rm --network demo-failover-ci_default \
+            -e PGPASSWORD="$READER_PASSWORD" -e PGCONNECT_TIMEOUT=5 postgres:16 \
+            psql -h demo-postgres -U reader -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atc \
+            "SELECT period_date FROM serving.v_indicator_series WHERE indicator_code = 'CPI_URBAN_INDEX';
+             SELECT run_state FROM serving.v_source_run_state WHERE source = 'official_file';")"
+          [[ "$demo_views_result" == $'2005-07-01\nnever_run' ]]
 
           echo "Checking Grafana TCP database routing through HAProxy..."
           router_ready=false
