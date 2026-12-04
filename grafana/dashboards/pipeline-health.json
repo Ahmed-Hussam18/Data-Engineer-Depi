@@ -29,12 +29,13 @@
         {
           "refId": "A",
           "format": "table",
-          "rawSql": "SELECT source, dag_id, run_date, status, started_at, finished_at, ROUND(EXTRACT(EPOCH FROM (COALESCE(finished_at, NOW()) - started_at))::numeric, 2) AS duration_seconds, records_count, error_message FROM serving.v_pipeline_status ORDER BY source;"
+          "rawSql": "SELECT run_state, source, dag_id, run_date, status, started_at, finished_at, records_count, error_message FROM serving.v_source_run_state ORDER BY source;"
         }
       ],
       "options": {
         "showHeader": true
-      }
+      },
+      "description": "run_state distinguishes: never_run = the source has no pipeline run yet; failed = the latest run failed (see error_message); success/running reflect the actual latest run."
     },
     {
       "id": 2,
@@ -54,7 +55,7 @@
         {
           "refId": "A",
           "format": "table",
-          "rawSql": "SELECT COUNT(*) FILTER (WHERE status = 'success') AS successful, COUNT(*) FILTER (WHERE status = 'failed') AS failed, COUNT(*) FILTER (WHERE status = 'running') AS running FROM serving.v_pipeline_status;"
+          "rawSql": "SELECT COUNT(*) FILTER (WHERE run_state = 'success') AS successful, COUNT(*) FILTER (WHERE run_state = 'failed') AS failed, COUNT(*) FILTER (WHERE run_state = 'running') AS running, COUNT(*) FILTER (WHERE run_state = 'never_run') AS never_run FROM serving.v_source_run_state;"
         }
       ],
       "options": {
@@ -88,7 +89,7 @@
         {
           "refId": "A",
           "format": "table",
-          "rawSql": "SELECT source || ' / ' || stage || ' / ' || reason AS cause, rejected_count FROM serving.v_rejected_summary ORDER BY rejected_count DESC;"
+          "rawSql": "WITH causes AS (SELECT source || ' / ' || stage || ' / ' || reason AS cause, COUNT(*) AS rejected_count FROM serving.v_rejected_summary GROUP BY 1) SELECT cause, rejected_count FROM causes UNION ALL SELECT 'No rejected records' AS cause, 0 AS rejected_count WHERE NOT EXISTS (SELECT 1 FROM causes) ORDER BY rejected_count DESC, cause;"
         }
       ],
       "options": {

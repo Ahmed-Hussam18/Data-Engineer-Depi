@@ -12,7 +12,7 @@
   "version": 1,
   "refresh": "5m",
   "time": {
-    "from": "now-30d",
+    "from": "now-22y",
     "to": "now"
   },
   "panels": [
@@ -457,6 +457,139 @@
       "options": {
         "showHeader": true
       }
+    },
+    {
+      "id": 10,
+      "title": "CBE CPI Urban Index (monthly)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "eco-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT period_date::timestamp AS time, value AS \"CPI index (2018/19 = 100)\" FROM serving.v_indicator_series WHERE source = 'official_file' AND indicator_code = 'CPI_URBAN_INDEX' AND frequency = 'monthly' AND $__timeFilter(period_date::timestamp) ORDER BY period_date;",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "description": "Central Bank of Egypt urban consumer price index (base 2018/19 = 100). Monthly series from the official CBE workbook (source: official_file), loaded manually. Genuine gaps stay empty - nothing is interpolated."
+    },
+    {
+      "id": 11,
+      "title": "CBE CPI Year-over-Year (monthly)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "eco-postgres"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 36,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT period_date::timestamp AS time, value AS \"CPI YoY change (%)\" FROM serving.v_indicator_series WHERE source = 'official_file' AND indicator_code = 'CPI_URBAN_YOY' AND frequency = 'monthly' AND $__timeFilter(period_date::timestamp) ORDER BY period_date;",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "description": "Urban CPI year-over-year change in %, computed by the pipeline from the official CBE index (source: official_file, monthly). Written only for months that have the same month of the previous year - never fabricated."
+    },
+    {
+      "id": 12,
+      "title": "World Bank Annual Inflation (annual)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "eco-postgres"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 36,
+        "w": 8,
+        "h": 8
+      },
+      "timeFrom": "now-70y",
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT period_date::timestamp AS time, value AS \"Inflation, consumer prices (annual %)\" FROM serving.v_indicator_series WHERE source = 'world_bank' AND indicator_code = 'FP.CPI.TOTL.ZG' AND frequency = 'annual' AND $__timeFilter(period_date::timestamp) ORDER BY period_date;",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "description": "World Bank annual consumer inflation for Egypt (indicator FP.CPI.TOTL.ZG, annual %; source: world_bank). ANNUAL series in its own panel - never mixed with the monthly CBE series. Panel time range covers 1960 onward; NULL source gaps stay as gaps."
     }
   ],
   "editable": true
