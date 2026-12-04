@@ -86,6 +86,7 @@ services:
     volumes:
       - demo-pgdata:/var/lib/postgresql/data
       - ./docker/demo-postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./sql:/sql:ro
       # Fail closed when the backup file is missing: create_host_path=false
       # stops Compose from silently creating a DIRECTORY at the backup path
       # (the short syntax did exactly that, breaking the first-boot restore).

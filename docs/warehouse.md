@@ -111,6 +111,9 @@ On synthetic data (15,000 price rows, 20 basket products, 400 days) the first ve
 
 File `65` was written by R1 (tasks 6.4 and 6.5) and reviewed and merged by R3.
 
+For an existing database, see [how to upgrade the Grafana views](demo_failover.md#upgrading-the-grafana-views-on-existing-volumes)
+before reloading dashboards that use the new indicator and source-state views.
+
 ## Backup for the demo (task 7.8)
 
 ### Current validated full-source backup
