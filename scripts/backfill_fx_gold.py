@@ -29,6 +29,8 @@ import sys
 import time
 from datetime import date, timedelta
 
+import psycopg2
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.common.raw_store import _connect
@@ -133,12 +135,16 @@ def main(start, end):
                 failed.append(
                     (iso, f"payload date mismatch: API returned {raw.get('date')!r}"))
             else:
-                connector.store_raw(raw)   # same storage path as connector.run()
-                valid, rejected = connector.validate(connector.parse(raw))
-                if len(valid) == EXPECTED_RECORDS and not rejected:
-                    saved.append(iso)
+                try:
+                    connector.store_raw(raw)
+                except psycopg2.Error as exc:
+                    failed.append((iso, f"raw storage failed: {exc}"[:200]))
                 else:
-                    partial.append((iso, len(valid), len(rejected)))
+                    valid, rejected = connector.validate(connector.parse(raw))
+                    if len(valid) == EXPECTED_RECORDS and not rejected:
+                        saved.append(iso)
+                    else:
+                        partial.append((iso, len(valid), len(rejected)))
             time.sleep(DELAY_SECONDS)
         day += timedelta(days=1)
 
