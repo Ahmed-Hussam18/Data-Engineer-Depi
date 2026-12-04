@@ -19,13 +19,16 @@ dependencies live inside the containers.
 git clone https://github.com/Ali-Ahmed-Farag/DEPI-Data-Engineering-Graduation-Project.git
 cd DEPI-Data-Engineering-Graduation-Project
 Copy-Item .env.example .env
-docker compose up -d --build
-docker compose ps
 ```
 
-- Open `.env` and set **your own** local passwords before the first start
-  (`POSTGRES_PASSWORD`, `ETL_USER_PASSWORD`, `READER_PASSWORD`, Grafana and
-  Airflow passwords). Never commit `.env`.
+Open `.env` and set **your own** local passwords before the first start
+(`POSTGRES_PASSWORD`, `ETL_USER_PASSWORD`, `READER_PASSWORD`, Grafana and
+Airflow passwords). Never commit `.env`. After saving your changes, start the stack:
+
+```powershell
+docker compose up -d --build
+```
+
 - The first start initializes the PostgreSQL schemas automatically (raw /
   staging / dwh / serving / ops) into the fresh local volume. This happens
   once; later starts reuse the volume.
@@ -187,8 +190,10 @@ workbook is obtained, then trigger the DAG again.
 - A database dump is a **frozen snapshot, not live synchronization**.
 - The currently documented shared backup is dated **2026-12-03**. It predates
   the 2026-12-04 FX/gold historical backfill and the basket replacement
-  (product 2895), so a restored copy starts from the older state and needs the
-  bootstrap steps above to catch up.
+  (product 2895). On a restored **primary** database, apply the
+  [basket migration](warehouse.md#upgrade-an-existing-primary-database)
+  before running Metro with the updated basket. Then use the bootstrap steps
+  above to catch up on data.
 - Database dumps stay **outside Git** and are distributed only through the
   team's approved restricted Drive folder (access-restricted, size and
   SHA-256 verified).

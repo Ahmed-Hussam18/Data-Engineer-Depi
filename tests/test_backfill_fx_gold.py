@@ -6,8 +6,10 @@ with zero rejects. Everything runs offline: no database, no network.
 """
 import importlib.util
 import os
+from datetime import date
 from types import SimpleNamespace
 
+import psycopg2
 import pytest
 import requests
 
@@ -201,3 +203,25 @@ def test_expected_record_count_is_seven():
     rows = backfill.FxGoldConnector().parse(payload("2026-01-01"))
     valid, rejected = backfill.FxGoldConnector().validate(rows)
     assert len(valid) == 7 and not rejected
+
+
+def test_backfill_continues_after_one_date_fails_to_save(monkeypatch, capsys):
+    first = date(2026, 12, 3)
+    second = date(2026, 12, 4)
+    saved = []
+
+    def store_raw(_connector, raw):
+        if raw["date"] == first.isoformat():
+            raise psycopg2.OperationalError("connection lost")
+        saved.append(raw["date"])
+
+    monkeypatch.setattr(backfill, "stored_payload_rows", list)
+    monkeypatch.setattr(backfill.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(backfill.FxGoldConnector, "fetch", lambda self: payload(self.date))
+    monkeypatch.setattr(backfill.FxGoldConnector, "store_raw", store_raw)
+
+    assert backfill.main(first, second) == 1
+    assert saved == [second.isoformat()]
+    report = capsys.readouterr().out
+    assert f"{first.isoformat()}: raw storage failed: connection lost" in report
+    assert "saved=1 skipped=0 unavailable=0 partial=0 failed=1" in report
