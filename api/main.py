@@ -1,8 +1,10 @@
 import logging
 import os
+import re
 from contextlib import closing
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 import psycopg2
 from fastapi import FastAPI, HTTPException, Response
@@ -529,3 +531,180 @@ def _with_cbe_monthly_spine(series: dict) -> dict:
 
     series["observations"] = filled
     return series
+
+# --------------------------------------------------------------------------
+# FX & gold history (GET /fx-gold/history)
+# --------------------------------------------------------------------------
+
+
+class FxGoldPoint(BaseModel):
+    """One daily FX/gold observation, mirroring serving.v_fx_gold_daily and
+    the frontend FxGoldPoint contract (frontend/src/domain/models.ts).
+
+    `rate` and `pct_change` are floats so they serialize as JSON numbers
+    (the frontend contract is `rate: number`) - never as strings. `pct_change`
+    is null on the first day of each series, exactly as the serving view
+    computes it with LAG. `karat` is null for currencies and 24/21/18 for
+    gold.
+    """
+
+    source: str
+    code: str
+    kind: Literal["currency", "gold"]
+    karat: int | None = None
+    rate_date: date
+    rate: float
+    pct_change: float | None = None
+
+
+VALID_GOLD_KARATS = (18, 21, 24)
+
+
+def _parse_fx_history_date(value: str, label: str) -> date:
+    """Parse an ISO date filter, raising HTTP 400 on malformed input."""
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid {label}: '{value}' is not an ISO date (YYYY-MM-DD)",
+        ) from exc
+
+
+def _fx_history_filters(
+    code: str | None,
+    kind: str | None,
+    karat: str | None,
+    from_date: str | None,
+    to_date: str | None,
+) -> tuple[list[str], list]:
+    """Validate the /fx-gold/history filters and build a parameterized WHERE.
+
+    Returns (conditions, params) for the serving.v_fx_gold_daily query. All
+    user-supplied values are bound through %s placeholders - never
+    interpolated into the SQL text.
+
+    Raises HTTP 400 for: malformed dates, an inverted date range, an unknown
+    kind, karat values outside the minted set, karat combined with a
+    non-gold kind, karat without an explicit gold kind, and codes that are
+    not 3-letter uppercase currency symbols.
+    """
+    conditions: list[str] = []
+    params: list = []
+
+    if code is not None:
+        if re.fullmatch(r"[A-Z]{3}", code) is None:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Invalid code filter: expected a 3-letter uppercase "
+                    f"currency code (e.g. USD, XAU), got '{code}'"
+                ),
+            )
+        conditions.append("code = %s")
+        params.append(code)
+
+    if kind is not None:
+        if kind not in ("currency", "gold"):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Invalid kind filter: '{kind}' - expected 'currency' "
+                    "or 'gold'"
+                ),
+            )
+        conditions.append("kind = %s")
+        params.append(kind)
+
+    parsed_karat: int | None = None
+    if karat is not None:
+        try:
+            parsed_karat = int(karat)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid karat filter: '{karat}' is not an integer",
+            ) from exc
+        if parsed_karat not in VALID_GOLD_KARATS:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Invalid karat filter: {parsed_karat} - the source mints "
+                    "only 18, 21 and 24 karat gold"
+                ),
+            )
+        if kind is None:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "The karat filter requires kind=gold: karat only applies "
+                    "to gold series"
+                ),
+            )
+        if kind != "gold":
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Incompatible filter combination: karat applies to gold "
+                    f"series only, but kind='{kind}' was requested"
+                ),
+            )
+        conditions.append("karat = %s")
+        params.append(parsed_karat)
+
+    parsed_from: date | None = None
+    if from_date is not None:
+        parsed_from = _parse_fx_history_date(from_date, "from_date")
+        conditions.append("rate_date >= %s")
+        params.append(parsed_from)
+
+    parsed_to: date | None = None
+    if to_date is not None:
+        parsed_to = _parse_fx_history_date(to_date, "to_date")
+        conditions.append("rate_date <= %s")
+        params.append(parsed_to)
+
+    if parsed_from is not None and parsed_to is not None and parsed_from > parsed_to:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Invalid date range: from_date ({parsed_from}) is after "
+                f"to_date ({parsed_to})"
+            ),
+        )
+
+    return conditions, params
+
+
+@app.get("/fx-gold/history", response_model=list[FxGoldPoint])
+def get_fx_gold_history(
+    response: Response,
+    code: str | None = None,
+    kind: str | None = None,
+    karat: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+):
+    """Historical daily FX & gold rates (EGP), with optional filters.
+
+    Backed by serving.v_fx_gold_daily: one row per currency/karat per day
+    (USD, EUR, GBP, SAR and gold 24/21/18 karat), each with its day-over-day
+    percentage change. Ordered chronologically, then deterministically by
+    code and karat. All filters are optional and combinable; every user-
+    supplied value is bound through SQL placeholders - never interpolated.
+    """
+    conditions, params = _fx_history_filters(code, kind, karat, from_date, to_date)
+
+    query = """
+        SELECT source, code, kind, karat, rate_date, rate, pct_change
+        FROM serving.v_fx_gold_daily
+    """
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+    query += """
+        ORDER BY rate_date ASC, code ASC, karat ASC NULLS FIRST, kind ASC
+    """
+
+    rows, source = fetch_all(query, tuple(params) if params else None)
+    response.headers["X-Data-Source"] = source
+    return rows
