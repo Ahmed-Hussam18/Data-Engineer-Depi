@@ -5,9 +5,9 @@
 
 extract_and_validate = extract + save_raw + parse + validate in one task, because
 the connectors (R1) do those steps together in `connector.run(store=True)`.
-upload_raw is an optional offsite copy of today's raw rows to Azure Blob Storage
-(src/common/blob_upload.py); it is skipped when Azure is not configured and it
-never fails the DAG.
+upload_raw is an optional offsite copy of the raw rows this run collected to Azure
+Blob Storage (src/common/blob_upload.py). It is skipped when Azure is not configured,
+and cloud/network/database problems are logged as a warning instead of failing the DAG.
 Every run is written to ops.* through src/common/ops_log.py.
 A task that fails for good (after its retries) marks the run as 'failed'.
 """
@@ -107,7 +107,7 @@ def make_source_dag(dag_id, source, connector_cls, staging_fn, staging_table,
         return {"valid": len(valid), "rejected": len(rejected)}
 
     def upload_raw(ti):
-        """Offsite copy of today's raw rows to Azure Blob. Never fails the DAG."""
+        """Offsite copy of this run's raw rows to Azure Blob (cloud problems only warn)."""
         blob_upload.upload_raw(source, _run_id(ti))
 
     def transform(ti):

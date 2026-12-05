@@ -5,7 +5,7 @@ Airflow coordinates extraction, raw persistence, staging transformation, data-qu
 
 | Component | File | Responsibility |
 |---|---|---|
-| DAG template | `src/common/pipeline.py` | `make_source_dag()` builds the standard 7-task pipeline for each source |
+| DAG template | `src/common/pipeline.py` | `make_source_dag()` builds the standard 8-task pipeline for each source |
 | Monitoring logger | `src/common/ops_log.py` | Only writer to `ops.pipeline_runs`, `ops.records_rejected`, `ops.quality_results` |
 | Quality checks | `src/quality/checks.py` | Pre-load critical checks (`quality_gate`) and post-load warning checks (`post_load_checks`) |
 
