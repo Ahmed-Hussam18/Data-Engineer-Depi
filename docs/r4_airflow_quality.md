@@ -5,13 +5,13 @@ Airflow coordinates extraction, raw persistence, staging transformation, data-qu
 
 | Component | File | Responsibility |
 |---|---|---|
-| DAG template | `src/common/pipeline.py` | `make_source_dag()` builds the standard 7-task pipeline for each source |
+| DAG template | `src/common/pipeline.py` | `make_source_dag()` builds the standard 8-task pipeline for each source |
 | Monitoring logger | `src/common/ops_log.py` | Only writer to `ops.pipeline_runs`, `ops.records_rejected`, `ops.quality_results` |
 | Quality checks | `src/quality/checks.py` | Pre-load critical checks (`quality_gate`) and post-load warning checks (`post_load_checks`) |
 
 ## Standard DAG Task Flow
 
-    start_run -> extract_and_validate -> transform -> quality_gate -> load -> post_load_checks -> finish_run
+    start_run -> extract_and_validate -> upload_raw -> transform -> quality_gate -> load -> post_load_checks -> finish_run
 
 - **Retries & failure tracking:** default `retries=3` and `retry_delay=5 minutes` (fx_gold, world_bank, metro); `official_file_monthly` is conservative at `retries=2` (task 7.9). `catchup=False`, `max_active_runs=1` (one run per source at a time).
 - **Blocked vs transient errors (task 7.9):** HTTP 403/429 and CAPTCHA/anti-bot challenges raise `SourceBlockedError` / `ChallengeDetectedError` (`src/connectors/base.py`), which `extract_and_validate` converts to `AirflowFailException` - the task fails **immediately with no retries** (a blocked request is never retried to overcome the block). Ordinary transient network errors keep the plain retry policy above.
@@ -31,6 +31,13 @@ Airflow coordinates extraction, raw persistence, staging transformation, data-qu
 | `hello_dag` | `dags/hello_dag.py` | `test` | Sample DAG for setup verification |
 
 > Note: Airflow is configured with `AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"`. Unpause active DAGs in the UI (`http://localhost:8080`) or via `airflow dags unpause <dag_id>`.
+
+## Azure Blob offsite copy of the raw layer (optional)
+- `upload_raw` (task 3 of 8) copies the raw rows collected during that run's extraction window (`ops.pipeline_runs`: `run_date`, `started_at`, bounded above by the next run of the same source) to Azure Blob Storage right after extraction and before transform, so the raw data survives even if a later task fails (Metro prices cannot be collected again).
+- Layout: `<container>/<source>/<run_date>/run-<run_id>/<table>.jsonl.gz`, plus `<container>/<source>/<run_date>/run-<run_id>/files/<file_name>` for the official CBE file (`raw.files`). Each run writes to its own `run-<run_id>` folder, and retrying `upload_raw` for the same `run_id` overwrites only that run's blobs (`overwrite=True`, idempotent) without pulling rows from newer runs.
+- Configuration: `AZURE_STORAGE_ACCOUNT` and `AZURE_STORAGE_KEY` (only in the local `.env`), `AZURE_RAW_CONTAINER` (default `raw`, created private). An empty `AZURE_STORAGE_ACCOUNT` skips the task.
+- It never fails the DAG: an upload error is logged to `ops.quality_results` as `raw_upload` (warning, `passed = false`) and the pipeline continues. The raw rows always stay in PostgreSQL `raw.*`.
+- Code: `src/common/blob_upload.py`. Tests: `tests/test_blob_upload.py`.
 
 ## Quality Checks (`src/quality/checks.py`)
 All results are logged to `ops.quality_results` via `ops_log.log_quality()`.

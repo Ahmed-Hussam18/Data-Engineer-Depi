@@ -17,7 +17,7 @@ Graduation project, DEPI Data Engineering track.
 
 ![Architecture](docs/architecture.png)
 
-Data flow: `sources > connectors > raw > staging > dwh > serving > FastAPI / Grafana`. Airflow runs the pipelines and writes run logs to `ops`. Each source has its own DAG (`fx_gold_daily`, `world_bank_weekly`, `official_file_monthly`, `metro_daily`) with the same 7 tasks: `start_run > extract_and_validate > transform > quality_gate > load > post_load_checks > finish_run`. `start_run` creates a `run_id` for the pipeline; extract-stage rejections are logged against it, and the pipeline passes it to staging functions that explicitly accept it. The Metro staging builder accepts `run_id` and uses it to associate transform-stage rejections with the corresponding run. FastAPI and Grafana read from `serving` only, with the read-only `reader` database user.
+same 8 tasks: `start_run > extract_and_validate > upload_raw > transform > quality_gate > load > post_load_checks > finish_run`. `upload_raw` is an optional offsite copy of the raw rows collected by the run to a private Azure Blob container; it is skipped when `AZURE_STORAGE_ACCOUNT` is empty, and cloud problems are logged as a `raw_upload` warning instead of failing the DAG.
 
 | Schema | Purpose |
 |---|---|
