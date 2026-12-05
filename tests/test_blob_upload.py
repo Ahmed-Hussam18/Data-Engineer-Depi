@@ -15,7 +15,7 @@ from src.common import blob_upload
 
 CAIRO = ZoneInfo("Africa/Cairo")
 RUN_STARTED = datetime(2026, 12, 5, 23, 58, tzinfo=CAIRO)   # the run begins before midnight
-RUN_ROW = (date(2026, 12, 5), RUN_STARTED)                  # (run_date, started_at)
+RUN_ROW = (date(2026, 12, 5), RUN_STARTED, None)
 LATE = datetime(2026, 12, 5, 23, 59, tzinfo=CAIRO)
 
 
@@ -52,8 +52,10 @@ class FakeHook:
 class FakeCursor:
     """Answers the run lookup and the raw-table queries the way PostgreSQL would."""
 
-    def __init__(self, run_row, tables):
-        self.run_row, self.tables, self._rows = run_row, tables, []
+    def __init__(self, run_row, tables, runs=None):
+        self.run_row, self.tables, self.runs, self._rows = (
+            run_row, tables, runs, []
+        )
 
     def __enter__(self):
         return self
@@ -63,17 +65,52 @@ class FakeCursor:
 
     def execute(self, sql, params=()):
         if "FROM ops.pipeline_runs" in sql:
-            self._rows = [self.run_row] if self.run_row else []
+            if self.runs is not None:
+                (run_id,) = params
+                target = next((r for r in self.runs if r["run_id"] == run_id), None)
+                if target is None:
+                    self._rows = []
+                else:
+                    ended_at = min(
+                        (
+                            r["started_at"]
+                            for r in self.runs
+                            if r["source"] == target["source"]
+                            and r["started_at"] > target["started_at"]
+                        ),
+                        default=None,
+                    )
+                    self._rows = [
+                        (target["run_date"], target["started_at"], ended_at)
+                    ]
+            elif self.run_row:
+                row = (
+                    self.run_row
+                    if len(self.run_row) == 3
+                    else (*self.run_row, None)
+                )
+                self._rows = [row]
+            else:
+                self._rows = []
             return
         for table, columns in blob_upload.RAW_TABLES.items():
             if f"FROM {table} " in sql:
-                assert "collected_at >= %s" in sql, sql      # rows are selected by run start
-                source, since = params
-                self._rows = [
-                    tuple(row[c] for c in columns)
-                    for row in self.tables.get(table, [])
-                    if row["source"] == source and row["collected_at"] >= since
-                ]
+                assert "collected_at >= %s" in sql, sql
+                if "collected_at < %s" in sql:
+                    source, since, until = params
+                    self._rows = [
+                        tuple(row[c] for c in columns)
+                        for row in self.tables.get(table, [])
+                        if row["source"] == source
+                        and since <= row["collected_at"] < until
+                    ]
+                else:
+                    source, since = params
+                    self._rows = [
+                        tuple(row[c] for c in columns)
+                        for row in self.tables.get(table, [])
+                        if row["source"] == source and row["collected_at"] >= since
+                    ]
                 return
         raise AssertionError(f"unexpected SQL: {sql}")
 
@@ -109,11 +146,11 @@ def file_row(row_id, path, collected_at, source="official_file"):
             "sha256": "abc123", "size_bytes": size, "collected_at": collected_at}
 
 
-def prepare(monkeypatch, tables, hook, run_row=RUN_ROW):
-    """Configure Azure env vars and replace PostgreSQL/Azure. Returns the quality-log calls."""
+def prepare(monkeypatch, tables, hook, run_row=RUN_ROW, runs=None):
+    """Configure Azure env vars and replace PostgreSQL/Azure."""
     monkeypatch.setenv("AZURE_STORAGE_ACCOUNT", "testaccount")
     monkeypatch.setenv("AZURE_RAW_CONTAINER", "raw")
-    cursor = FakeCursor(run_row, tables)
+    cursor = FakeCursor(run_row, tables, runs=runs)
     monkeypatch.setattr(blob_upload, "_get_hook", lambda: hook)
     monkeypatch.setattr(blob_upload.ops_log, "get_conn", lambda: FakeConn(cursor))
     logged = []
@@ -229,3 +266,32 @@ def test_programming_errors_are_not_swallowed(monkeypatch):
 def test_gzip_jsonl_roundtrip():
     rows = [{"id": 1, "payload": {"name": "جبنة"}}, {"id": 2, "payload": None}]
     assert read_rows(blob_upload._to_gzip_jsonl(rows)) == rows
+
+def test_retry_older_run_excludes_newer_run_rows(monkeypatch):
+    """Retrying upload_raw for an older run excludes rows from later runs."""
+    t_run7 = datetime(2026, 12, 5, 6, 0, tzinfo=CAIRO)
+    t_other = datetime(2026, 12, 5, 12, 0, tzinfo=CAIRO)
+    t_run8 = datetime(2026, 12, 6, 6, 0, tzinfo=CAIRO)
+    runs = [
+        {"run_id": 7, "source": "fx_gold", "run_date": date(2026, 12, 5),
+         "started_at": t_run7},
+        {"run_id": 8, "source": "fx_gold", "run_date": date(2026, 12, 6),
+         "started_at": t_run8},
+        {"run_id": 9, "source": "static_site", "run_date": date(2026, 12, 5),
+         "started_at": t_other},
+    ]
+    tables = {"raw.api_responses": [
+        api_row(1, datetime(2026, 12, 5, 6, 1, tzinfo=CAIRO)),
+        api_row(2, datetime(2026, 12, 5, 23, 59, tzinfo=CAIRO)),
+        api_row(3, t_run8),
+        api_row(4, datetime(2026, 12, 6, 6, 1, tzinfo=CAIRO)),
+    ]}
+    hook = FakeHook()
+    logged = prepare(monkeypatch, tables, hook, runs=runs)
+    assert blob_upload.upload_raw("fx_gold", run_id=7) == 1
+    assert blob_upload.upload_raw("fx_gold", run_id=8) == 1
+    blob7 = ("raw", "fx_gold/2026-12-05/run-7/api_responses.jsonl.gz")
+    blob8 = ("raw", "fx_gold/2026-12-06/run-8/api_responses.jsonl.gz")
+    assert [r["id"] for r in read_rows(hook.store[blob7])] == [1, 2]
+    assert [r["id"] for r in read_rows(hook.store[blob8])] == [3, 4]
+    assert logged[0][5] is True and logged[1][5] is True

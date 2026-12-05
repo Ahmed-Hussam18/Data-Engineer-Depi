@@ -5,7 +5,8 @@ Blob layout (container AZURE_RAW_CONTAINER, default "raw"):
     <source>/<run_date>/run-<run_id>/files/<file_name>   the official file itself (raw.files)
 
 Which rows are uploaded and which folder they go to come from the pipeline run
-(ops.pipeline_runs: run_date and started_at), never from the clock when this task
+(ops.pipeline_runs: run_date, started_at, bounded by the next same-source run),
+never from the clock when this task
 starts. A run that crosses Cairo midnight therefore uploads exactly what it
 collected. A task retry rewrites the same blobs (overwrite), so it is idempotent.
 
@@ -63,11 +64,15 @@ def _get_hook():
 
 
 def _run_window(cur, run_id):
-    """Cairo date and start time of the pipeline run (written by ops_log.start_run)."""
+    """Cairo date, start time, and next same-source run start (if any) for this run."""
     if run_id is None:
         raise UploadError("run_id is required to select the raw rows of this run")
     cur.execute(
-        "SELECT run_date, started_at FROM ops.pipeline_runs WHERE run_id = %s", (run_id,)
+        "SELECT r.run_date, r.started_at, "
+        "(SELECT MIN(n.started_at) FROM ops.pipeline_runs n "
+        "WHERE n.source = r.source AND n.started_at > r.started_at) "
+        "FROM ops.pipeline_runs r WHERE r.run_id = %s",
+        (run_id,),
     )
     row = cur.fetchone()
     if row is None:
@@ -75,12 +80,20 @@ def _run_window(cur, run_id):
     return row
 
 
-def _rows(cur, table, columns, source, started_at):
-    cur.execute(
-        f"SELECT {', '.join(columns)} FROM {table} "
-        "WHERE source = %s AND collected_at >= %s ORDER BY id",
-        (source, started_at),
-    )
+def _rows(cur, table, columns, source, started_at, ended_at=None):
+    if ended_at is None:
+        cur.execute(
+            f"SELECT {', '.join(columns)} FROM {table} "
+            "WHERE source = %s AND collected_at >= %s ORDER BY id",
+            (source, started_at),
+        )
+    else:
+        cur.execute(
+            f"SELECT {', '.join(columns)} FROM {table} "
+            "WHERE source = %s AND collected_at >= %s AND collected_at < %s "
+            "ORDER BY id",
+            (source, started_at, ended_at),
+        )
     return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 
@@ -97,10 +110,10 @@ def _collect(source, run_id):
     """
     uploads, files = [], []
     with ops_log.get_conn() as conn, conn.cursor() as cur:
-        run_date, started_at = _run_window(cur, run_id)
+        run_date, started_at, ended_at = _run_window(cur, run_id)
         prefix = f"{source}/{run_date}/run-{run_id}"
         for table, columns in RAW_TABLES.items():
-            rows = _rows(cur, table, columns, source, started_at)
+            rows = _rows(cur, table, columns, source, started_at, ended_at)
             if not rows:
                 continue
             uploads.append((f"{prefix}/{table.split('.')[1]}.jsonl.gz", _to_gzip_jsonl(rows)))
