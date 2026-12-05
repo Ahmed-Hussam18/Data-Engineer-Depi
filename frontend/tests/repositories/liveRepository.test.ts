@@ -134,4 +134,60 @@ describe("LiveApiRepository", () => {
       expect.anything(),
     );
   });
+
+  // ------------------------------------------------- getHealth strict mapping
+  // /health carries no X-Data-Source header; the served database comes from
+  // the body's active_database field and is mapped STRICTLY: only the two
+  // documented backend values are recognized. Anything else (missing, null,
+  // unrecognized) is "unknown" — never silently "primary" (PR #79 final fix).
+
+  const healthBody = (activeDatabase: string | undefined) => ({
+    status: "ok",
+    ...(activeDatabase === undefined
+      ? {}
+      : { active_database: activeDatabase }),
+    primary_available: true,
+    demo_fallback_configured: false,
+    demo_fallback_available: false,
+  });
+
+  it("maps health active_database 'primary' to source 'primary'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(healthBody("primary"))),
+    );
+    const result = await new LiveApiRepository().getHealth();
+    expect(result.source).toBe("primary");
+    expect(result.data.active_database).toBe("primary");
+  });
+
+  it("maps health active_database 'demo_fallback' to source 'demo_fallback'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(healthBody("demo_fallback"))),
+    );
+    const result = await new LiveApiRepository().getHealth();
+    expect(result.source).toBe("demo_fallback");
+    expect(result.data.active_database).toBe("demo_fallback");
+  });
+
+  it("maps an unrecognized health active_database to source 'unknown'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(healthBody("some-other-database"))),
+    );
+    const result = await new LiveApiRepository().getHealth();
+    expect(result.source).toBe("unknown");
+    expect(result.data.active_database).toBe("some-other-database");
+  });
+
+  it("maps a missing health active_database field to source 'unknown'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(healthBody(undefined))),
+    );
+    const result = await new LiveApiRepository().getHealth();
+    expect(result.source).toBe("unknown");
+    expect("active_database" in (result.data as object)).toBe(false);
+  });
 });

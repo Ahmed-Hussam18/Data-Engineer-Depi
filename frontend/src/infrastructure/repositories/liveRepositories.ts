@@ -29,11 +29,18 @@ export class LiveApiRepository implements PlatformRepository {
   async getHealth(): Promise<DataSourceResult<HealthInfo>> {
     const { data } = await fetchJson<HealthInfo>(endpoints.health);
     // /health carries no X-Data-Source header (it reports on all databases);
-    // the served database is taken from the body's active_database field
-    // ("primary" | "demo_fallback") instead of being assumed.
+    // the served database is taken from the body's active_database field and
+    // STRICTLY mapped: only the two documented backend values are recognized.
+    // Missing, null, or unrecognized values are reported as "unknown" and
+    // never silently labeled "primary".
     return {
       data,
-      source: data.active_database === "demo_fallback" ? "demo_fallback" : "primary",
+      source:
+        data.active_database === "demo_fallback"
+          ? "demo_fallback"
+          : data.active_database === "primary"
+            ? "primary"
+            : "unknown",
     };
   }
 
