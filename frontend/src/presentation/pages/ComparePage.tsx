@@ -5,17 +5,19 @@
  * choose a period and optionally normalize to base = 100 (the normalization
  * itself happens in the domain/application layer, never here).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDataMode } from "../../application/DataModeContext";
 import {
+  deriveFxOptions,
   MAX_COMPARE_SERIES,
+  pruneUnavailableSelections,
   useCompareSeries,
   type CompareSelection,
 } from "../../application/compareService";
 import { useFxGoldDaily, useIndicators, useLatestPrices } from "../../application/usePlatformData";
 import { formatDate } from "../../domain/format";
 import { LineChart } from "../components/LineChart";
-import { DataSourceBadge, ErrorState, LoadingState, MissingEndpointState } from "../components/ui";
+import { DataSourceBadge, ErrorState, LoadingState } from "../components/ui";
 
 const PERIODS = [
   { label: "1M", days: 30 },
@@ -29,16 +31,38 @@ export function ComparePage() {
   const { mode } = useDataMode();
   const latestPrices = useLatestPrices();
   const indicators = useIndicators();
+  const fxGold = useFxGoldDaily();
   const [selections, setSelections] = useState<CompareSelection[]>([]);
   const [periodDays, setPeriodDays] = useState(90);
   const [normalize, setNormalize] = useState(true);
 
   const comparison = useCompareSeries(selections, periodDays, normalize);
 
-  // FX/gold availability for the picker: the endpoint is missing in Live
-  // Mode, so those options are disabled there with an explanation.
-  const fxAvailable = mode === "demo";
-  useFxGoldDaily(); // ensure the state/endpoint check is reflected
+  // FX/gold options derive STRICTLY from the rows the active repository
+  // returned (live API response in Live Mode, demo dataset in Demo Mode —
+  // never mixed). Options are disabled while loading or on API errors.
+  const fxOptions = useMemo(
+    () => deriveFxOptions(fxGold.data ?? []),
+    [fxGold.data],
+  );
+  const fxUnavailableMessage = fxGold.loading
+    ? "Loading FX & gold series…"
+    : fxGold.error
+      ? `FX & gold series are unavailable: ${fxGold.error}`
+      : fxOptions.length === 0
+        ? "No FX/gold series available yet."
+        : null;
+
+  // A series that disappears from the repository response (e.g. after a
+  // mode switch) must not linger as a selected-but-unbacked option: prune
+  // stale FX selections once the data has settled.
+  useEffect(() => {
+    if (fxGold.loading || fxGold.error !== null) return;
+    setSelections((prev) => {
+      const pruned = pruneUnavailableSelections(prev, fxOptions);
+      return pruned.length === prev.length ? prev : pruned;
+    });
+  }, [fxGold.loading, fxGold.error, fxOptions]);
 
   const toggle = (selection: CompareSelection) => {
     setSelections((prev) => {
@@ -89,14 +113,6 @@ export function ComparePage() {
       }),
     [indicators.data],
   );
-
-  const fxOptions: { selection: CompareSelection; name: string }[] = [
-    { selection: { kind: "fx", code: "USD", karat: null, label: "USD / EGP" }, name: "USD / EGP" },
-    { selection: { kind: "fx", code: "EUR", karat: null, label: "EUR / EGP" }, name: "EUR / EGP" },
-    { selection: { kind: "fx", code: "XAU", karat: 24, label: "Gold 24k (EGP/g)" }, name: "Gold 24k (EGP/g)" },
-    { selection: { kind: "fx", code: "XAU", karat: 21, label: "Gold 21k (EGP/g)" }, name: "Gold 21k (EGP/g)" },
-    { selection: { kind: "fx", code: "XAU", karat: 18, label: "Gold 18k (EGP/g)" }, name: "Gold 18k (EGP/g)" },
-  ];
 
   const lastPoint =
     comparison.series.length > 0
@@ -156,25 +172,27 @@ export function ComparePage() {
             ))}
           </div>
 
-          <h3>FX &amp; gold {fxAvailable ? "" : "(Demo Mode only)"}</h3>
-          <div className="picker-list">
-            {fxOptions.map(({ selection, name }) => (
-              <label key={name} className="picker-option">
-                <input
-                  type="checkbox"
-                  checked={isSelected(selection)}
-                  disabled={!fxAvailable || (disabledReason !== null && !isSelected(selection))}
-                  onChange={() => toggle(selection)}
-                />
-                {name}
-              </label>
-            ))}
-          </div>
-          {!fxAvailable && (
+          <h3>FX &amp; gold</h3>
+          {fxUnavailableMessage !== null ? (
             <small style={{ color: "var(--ink-400)" }}>
-              The backend does not expose the FX/gold view over HTTP yet — these
-              series are available in Demo Mode.
+              {fxUnavailableMessage}
             </small>
+          ) : (
+            <div className="picker-list">
+              {fxOptions.map((selection) => (
+                <label key={selection.label} className="picker-option">
+                  <input
+                    type="checkbox"
+                    checked={isSelected(selection)}
+                    disabled={
+                      (disabledReason !== null && !isSelected(selection))
+                    }
+                    onChange={() => toggle(selection)}
+                  />
+                  {selection.label}
+                </label>
+              ))}
+            </div>
           )}
         </div>
 
@@ -210,8 +228,6 @@ export function ComparePage() {
 
           {comparison.loading ? (
             <LoadingState />
-          ) : comparison.missingEndpoint ? (
-            <MissingEndpointState message={comparison.error ?? ""} />
           ) : comparison.error ? (
             <ErrorState message={comparison.error} />
           ) : comparison.series.length === 0 ? (

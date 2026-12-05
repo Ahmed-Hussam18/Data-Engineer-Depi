@@ -5,6 +5,7 @@
  */
 import { useMemo } from "react";
 import { useBasketIndex, useFxGoldDaily, useIndicators, usePipelineSources } from "../../application/usePlatformData";
+import type { FxGoldPoint } from "../../domain/models";
 import { pctChangeOver, sliceLastDays } from "../../domain/calculations";
 import { formatDate, formatEgp, formatPct, formatValue } from "../../domain/format";
 import { LineChart } from "../components/LineChart";
@@ -13,6 +14,15 @@ import { DataSourceBadge, ErrorState, KpiCard, LoadingState } from "../component
 import { useDataMode } from "../../application/DataModeContext";
 
 const VIZ = ["var(--viz-1)", "var(--viz-3)"];
+
+/** Latest observation of a series by rate_date (robust to row order). */
+function latestByDate(series: FxGoldPoint[]): FxGoldPoint | null {
+  let latest: FxGoldPoint | null = null;
+  for (const point of series) {
+    if (latest === null || point.rate_date > latest.rate_date) latest = point;
+  }
+  return latest;
+}
 
 export function OverviewPage() {
   const { mode } = useDataMode();
@@ -52,11 +62,11 @@ export function OverviewPage() {
       ),
     [fxGold.data],
   );
-  const latestUsd = usdSeries[usdSeries.length - 1] ?? null;
+  const latestUsd = latestByDate(usdSeries);
   const usdChange = pctChangeOver(
     usdSeries.slice(-31).map((p) => ({ date: p.rate_date, value: p.rate })),
   );
-  const latestGold = goldSeries[goldSeries.length - 1] ?? null;
+  const latestGold = latestByDate(goldSeries);
 
   const inflation = useMemo(() => {
     const series = (indicators.data ?? []).find(
@@ -96,29 +106,37 @@ export function OverviewPage() {
           delta={indexChange}
           meta={latestIndex ? `as of ${formatDate(latestIndex.date)}` : "No data"}
         />
-        {fxGold.missingEndpoint ? (
-          <KpiCard label="USD / EGP" value="N/A">
-            <span className="badge badge--warn">FX endpoint not implemented in backend</span>
-          </KpiCard>
-        ) : (
-          <KpiCard
-            label="USD / EGP"
-            value={latestUsd ? formatEgp(latestUsd.rate) : "N/A"}
-            delta={usdChange}
-            meta={latestUsd ? formatDate(latestUsd.rate_date) : undefined}
-          />
-        )}
-        {fxGold.missingEndpoint ? (
-          <KpiCard label="Gold 21k (per gram)" value="N/A">
-            <span className="badge badge--warn">FX endpoint not implemented in backend</span>
-          </KpiCard>
-        ) : (
-          <KpiCard
-            label="Gold 21k (per gram)"
-            value={latestGold ? formatEgp(latestGold.rate) : "N/A"}
-            meta={latestGold ? formatDate(latestGold.rate_date) : undefined}
-          />
-        )}
+        <KpiCard
+          label="USD / EGP"
+          value={latestUsd ? formatEgp(latestUsd.rate) : "N/A"}
+          delta={latestUsd !== null ? usdChange : null}
+          meta={latestUsd ? formatDate(latestUsd.rate_date) : undefined}
+        >
+          {fxGold.loading && <span className="badge badge--muted">Loading…</span>}
+          {!fxGold.loading && fxGold.error !== null && (
+            <span className="badge badge--err" title={fxGold.error}>
+              API error
+            </span>
+          )}
+          {!fxGold.loading && fxGold.error === null && latestUsd === null && (
+            <span className="badge badge--muted">No FX data yet</span>
+          )}
+        </KpiCard>
+        <KpiCard
+          label="Gold 21k (per gram)"
+          value={latestGold ? formatEgp(latestGold.rate) : "N/A"}
+          meta={latestGold ? formatDate(latestGold.rate_date) : undefined}
+        >
+          {fxGold.loading && <span className="badge badge--muted">Loading…</span>}
+          {!fxGold.loading && fxGold.error !== null && (
+            <span className="badge badge--err" title={fxGold.error}>
+              API error
+            </span>
+          )}
+          {!fxGold.loading && fxGold.error === null && latestGold === null && (
+            <span className="badge badge--muted">No gold data yet</span>
+          )}
+        </KpiCard>
         <KpiCard
           label="Urban Inflation (YoY)"
           value={inflation ? formatPct(inflation.value) : "N/A"}

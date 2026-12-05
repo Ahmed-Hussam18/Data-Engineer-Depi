@@ -12,10 +12,7 @@ import type { DataSourceLabel } from "../domain/models";
 import { useDataMode } from "./DataModeContext";
 import { DemoRepository } from "../infrastructure/repositories/demoRepositories";
 import { LiveApiRepository } from "../infrastructure/repositories/liveRepositories";
-import {
-  MissingEndpointError,
-  type PlatformRepository,
-} from "../infrastructure/repositories/contracts";
+import type { PlatformRepository } from "../infrastructure/repositories/contracts";
 
 /** One repository instance per mode, created once. */
 const liveRepo = new LiveApiRepository();
@@ -30,8 +27,6 @@ export interface DataState<T> {
   source: DataSourceLabel | null;
   loading: boolean;
   error: string | null;
-  /** True when the backing endpoint does not exist yet (Live Mode). */
-  missingEndpoint: boolean;
 }
 
 export function useRepositoryData<T>(
@@ -44,7 +39,6 @@ export function useRepositoryData<T>(
     source: null,
     loading: true,
     error: null,
-    missingEndpoint: false,
   });
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -52,7 +46,7 @@ export function useRepositoryData<T>(
   useEffect(() => {
     const repository = getRepository(mode);
     let cancelled = false;
-    setState((prev) => ({ ...prev, loading: true, error: null, missingEndpoint: false }));
+    setState((prev) => ({ ...prev, loading: true, error: null }));
     fetcherRef
       .current(repository)
       .then((result) => {
@@ -62,28 +56,18 @@ export function useRepositoryData<T>(
             source: result.source,
             loading: false,
             error: null,
-            missingEndpoint: false,
           });
         }
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        if (err instanceof MissingEndpointError) {
-          setState({
-            data: null,
-            source: null,
-            loading: false,
-            error: err.message,
-            missingEndpoint: true,
-          });
-          return;
-        }
+        // HTTP/network errors surface as errors — the mode is NEVER switched
+        // and mock data is NEVER substituted for live data.
         setState({
           data: null,
           source: null,
           loading: false,
           error: err instanceof Error ? err.message : String(err),
-          missingEndpoint: false,
         });
       });
     return () => {

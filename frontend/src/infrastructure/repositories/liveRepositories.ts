@@ -21,7 +21,7 @@ import type {
 } from "../../domain/models";
 import { endpoints } from "../api/apiConfig";
 import { fetchJson } from "../api/httpClient";
-import { MissingEndpointError, type PlatformRepository } from "./contracts";
+import { type PlatformRepository } from "./contracts";
 
 export class LiveApiRepository implements PlatformRepository {
   readonly kind = "live" as const;
@@ -89,12 +89,12 @@ export class LiveApiRepository implements PlatformRepository {
   }
 
   async getFxGoldDaily(): Promise<DataSourceResult<FxGoldPoint[]>> {
-    // Backend dependency: serving.v_fx_gold_daily (sql/65_serving_fx_gold.sql)
-    // is not exposed by api/main.py. Report the missing endpoint instead of
-    // inventing a URL or presenting demo data as live data.
-    throw new MissingEndpointError(
-      "FX & gold rates: the backend view serving.v_fx_gold_daily is not " +
-        "exposed by the API yet. See the project report (backend dependencies).",
+    // Backed by GET /fx-gold/history (merged backend), which serves
+    // serving.v_fx_gold_daily. The response is returned unchanged and the
+    // served database comes from the X-Data-Source response header.
+    const { data, dataSource } = await fetchJson<FxGoldPoint[]>(
+      endpoints.fxGoldHistory,
     );
+    return { data, source: dataSource ?? "unknown" };
   }
 }
