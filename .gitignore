@@ -27,3 +27,4 @@ data/raw_files/*
 # frontend dev-check scripts: the local .git/info/exclude has a legacy
 # blanket 'scripts/' rule, so re-include the frontend tooling explicitly.
 !frontend/scripts/
+!frontend/tests/scripts/
