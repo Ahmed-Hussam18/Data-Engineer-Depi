@@ -102,7 +102,7 @@ To stop: `docker compose down`. To reset all data: `docker compose down -v`.
 ### Tests
 
 ```bash
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt -r api/requirements.txt
 pytest
 ```
 
