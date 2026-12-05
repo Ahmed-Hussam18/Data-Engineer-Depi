@@ -28,15 +28,20 @@ export class LiveApiRepository implements PlatformRepository {
 
   async getHealth(): Promise<DataSourceResult<HealthInfo>> {
     const { data } = await fetchJson<HealthInfo>(endpoints.health);
-    // /health carries no X-Data-Source header (it reports on all databases).
-    return { data, source: "primary" };
+    // /health carries no X-Data-Source header (it reports on all databases);
+    // the served database is taken from the body's active_database field
+    // ("primary" | "demo_fallback") instead of being assumed.
+    return {
+      data,
+      source: data.active_database === "demo_fallback" ? "demo_fallback" : "primary",
+    };
   }
 
   async getLatestPrices(): Promise<DataSourceResult<LatestPrice[]>> {
     const { data, dataSource } = await fetchJson<LatestPrice[]>(
       endpoints.latestPrices,
     );
-    return { data, source: dataSource ?? "primary" };
+    return { data, source: dataSource ?? "unknown" };
   }
 
   async getProductHistory(
@@ -45,35 +50,35 @@ export class LiveApiRepository implements PlatformRepository {
     const { data, dataSource } = await fetchJson<PriceHistoryPoint[]>(
       endpoints.productHistory(productId),
     );
-    return { data, source: dataSource ?? "primary" };
+    return { data, source: dataSource ?? "unknown" };
   }
 
   async getBasketIndex(): Promise<DataSourceResult<BasketIndexPoint[]>> {
     const { data, dataSource } = await fetchJson<BasketIndexPoint[]>(
       endpoints.basketIndex,
     );
-    return { data, source: dataSource ?? "primary" };
+    return { data, source: dataSource ?? "unknown" };
   }
 
   async getPipelineStatus(): Promise<DataSourceResult<PipelineStatusRow[]>> {
     const { data, dataSource } = await fetchJson<PipelineStatusRow[]>(
       endpoints.pipelineStatus,
     );
-    return { data, source: dataSource ?? "primary" };
+    return { data, source: dataSource ?? "unknown" };
   }
 
   async getPipelineSources(): Promise<DataSourceResult<PipelineSourceRun[]>> {
     const { data, dataSource } = await fetchJson<PipelineSourceRun[]>(
       endpoints.pipelineSources,
     );
-    return { data, source: dataSource ?? "primary" };
+    return { data, source: dataSource ?? "unknown" };
   }
 
   async getIndicators(): Promise<DataSourceResult<IndicatorSeries[]>> {
     const { data, dataSource } = await fetchJson<IndicatorSeries[]>(
       endpoints.indicators,
     );
-    return { data, source: dataSource ?? "primary" };
+    return { data, source: dataSource ?? "unknown" };
   }
 
   async getFxGoldDaily(): Promise<DataSourceResult<FxGoldPoint[]>> {

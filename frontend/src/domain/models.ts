@@ -28,7 +28,7 @@ export type ApiDataSource = "primary" | "demo_fallback";
  * These are deliberately distinct: the backend's demo fallback database and
  * the frontend Demo Mode are two separate concepts.
  */
-export type DataSourceLabel = ApiDataSource | "demo";
+export type DataSourceLabel = ApiDataSource | "demo" | "unknown";
 
 /** Envelope returned by every repository method. */
 export interface DataSourceResult<T> {

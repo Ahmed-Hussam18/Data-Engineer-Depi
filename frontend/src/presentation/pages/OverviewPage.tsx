@@ -8,6 +8,7 @@ import { useBasketIndex, useFxGoldDaily, useIndicators, usePipelineSources } fro
 import { pctChangeOver, sliceLastDays } from "../../domain/calculations";
 import { formatDate, formatEgp, formatPct, formatValue } from "../../domain/format";
 import { LineChart } from "../components/LineChart";
+import { runStateBadgeClass, RUN_STATE_DESCRIPTIONS } from "../components/runStateBadge";
 import { DataSourceBadge, ErrorState, KpiCard, LoadingState } from "../components/ui";
 import { useDataMode } from "../../application/DataModeContext";
 
@@ -179,13 +180,11 @@ export function OverviewPage() {
                     <td data-label="Source">{row.display_name}</td>
                     <td data-label="Run state">
                       <span
-                        className={`badge ${
-                          row.run_state === "succeeded"
-                            ? "badge--ok"
-                            : row.run_state === "never_run"
-                              ? "badge--muted"
-                              : "badge--err"
-                        }`}
+                        className={`badge ${runStateBadgeClass(row.run_state)}`}
+                        title={
+                          RUN_STATE_DESCRIPTIONS[row.run_state] ??
+                          "Unrecognized run state reported by the backend"
+                        }
                       >
                         {row.run_state}
                       </span>

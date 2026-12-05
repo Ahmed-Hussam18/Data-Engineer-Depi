@@ -60,6 +60,26 @@ describe("LiveApiRepository", () => {
     expect(result.source).toBe("demo_fallback");
   });
 
+
+  it('labels the source unknown when the X-Data-Source header is missing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse([samplePrice], {})),
+    );
+    const result = await new LiveApiRepository().getLatestPrices();
+    expect(result.source).toBe('unknown');   // never silently 'primary'
+  });
+
+  it('labels the source unknown for an unrecognized header value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse([samplePrice], { 'x-data-source': 'some-other-database' }),
+      ),
+    );
+    const result = await new LiveApiRepository().getLatestPrices();
+    expect(result.source).toBe('unknown');
+  });
   it("never reads the data source from the JSON body", async () => {
     vi.stubGlobal(
       "fetch",

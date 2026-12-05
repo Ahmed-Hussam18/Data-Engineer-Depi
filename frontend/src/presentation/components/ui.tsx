@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { DataSourceLabel } from "../../domain/models";
 import { ArrowDownIcon, ArrowUpIcon } from "./Icons";
 
-/** Live / Demo / backend-fallback indicator badge. */
+/** Live / Demo / backend-fallback / unknown indicator badge. */
 export function DataSourceBadge({ source }: { source: DataSourceLabel | null }) {
   if (source === null) return null;
   if (source === "demo") {
@@ -15,6 +15,13 @@ export function DataSourceBadge({ source }: { source: DataSourceLabel | null }) 
     return (
       <span className="badge badge--warn" title="Served from the backend's demo fallback database">
         Backend demo fallback
+      </span>
+    );
+  }
+  if (source === "unknown") {
+    return (
+      <span className="badge badge--muted" title="The backend did not report which database served this response">
+        Unknown source
       </span>
     );
   }

@@ -16,7 +16,7 @@
  * workbook is automatically downloaded: collection remains manual
  * (matching docs/sources.md, task 7.9).
  *
- * Consistency: run_state equals the run status ("succeeded"); a source
+ * Consistency: run_state equals the run status ("success"); a source
  * with no runs would carry run_state "never_run" with null attributes.
  */
 import type { PipelineSourceRun, PipelineStatusRow } from "../../domain/models";
@@ -32,28 +32,28 @@ const SCHEDULED_RUNS: Record<string, {
 }> = {
   fx_gold: {
     dag_id: "fx_gold_daily",
-    status: "succeeded",
+    status: "success",
     startedAt: "2026-12-04T06:00:04+02:00",
     finishedAt: "2026-12-04T06:03:41+02:00",
     records: 5,
   },
   static_site: {
     dag_id: "metro_daily",
-    status: "succeeded",
+    status: "success",
     startedAt: "2026-12-04T06:00:04+02:00",
     finishedAt: "2026-12-04T06:11:52+02:00",
     records: 15,
   },
   world_bank: {
     dag_id: "world_bank_weekly",
-    status: "succeeded",
+    status: "success",
     startedAt: "2026-11-29T06:00:04+02:00",
     finishedAt: "2026-11-29T06:01:12+02:00",
     records: 1,
   },
   official_file: {
     dag_id: "official_file_monthly",
-    status: "succeeded",
+    status: "success",
     startedAt: "2026-11-10T09:24:00+02:00",
     finishedAt: "2026-11-10T09:31:18+02:00",
     records: 2,

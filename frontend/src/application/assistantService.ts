@@ -15,43 +15,75 @@
  *   "endpoint_unavailable". We never pretend operational AI exists.
  */
 import type { AssistantCaveat, AssistantReply } from "../domain/models";
+import { buildBasketIndex } from "../infrastructure/mock/basketIndex";
+import { DEMO_END_DATE } from "../infrastructure/mock/generators";
 
 interface Scenario {
   keywords: string[];
-  answer: string;
+  build: () => string;
 }
 
 /**
- * Scenario answers quote values from the demo datasets' final day
- * (2026-12-04) so they agree with the pages' charts and KPIs.
+ * Basket scenario: computed from the demo basket index dataset itself, so
+ * the cited date is the latest COMPLETE observation and every number matches
+ * the chart. The demo dataset intentionally has a NULL tail (a basket
+ * product stops being reported near the end, and the 3-day fill-forward
+ * window expires) — those days are reported as unavailable, never as values.
+ */
+function basketScenarioAnswer(): string {
+  const points = buildBasketIndex();
+  const valid = points.filter((p) => p.index_value !== null);
+  if (valid.length === 0) {
+    return (
+      "The demo basket index has no complete observation yet — the demo " +
+      "period ends on " + DEMO_END_DATE + " and no day has all 15 products " +
+      "priced. Missing observations stay null instead of being invented."
+    );
+  }
+  const base = valid[0];
+  const last = valid[valid.length - 1];
+  const changePct =
+    Math.round((((last.index_value as number) / (base.index_value as number)) - 1) * 1000) / 10;
+  const missingDays = points.length - valid.length;
+  return (
+    "The food basket index stood at " + last.index_value + " on " +
+    last.index_date + " — the latest complete observation in the demo " +
+    "dataset (base = 100 on " + base.index_date + ", a rise of about " +
+    changePct + "% since then). The demo period ends on " + DEMO_END_DATE +
+    ", but the last " + missingDays + " days have no complete basket " +
+    "observation (a product stopped being reported), so they stay null " +
+    "instead of being invented."
+  );
+}
+
+/**
+ * Scenario answers quote values from the actual demo datasets so they agree
+ * with the pages' charts and KPIs (see basketScenarioAnswer — the basket
+ * answer is computed, not hardcoded, so its dates and values can never drift
+ * from the dataset).
  */
 const SCENARIOS: Scenario[] = [
   {
     keywords: ["basket", "index"],
-    answer:
-      "The food basket index closes the demo period at about 116.5 " +
-      "(base = 100 on 2026-12-05, the first complete basket day). That is a " +
-      "rise of roughly 16.5% across the demo year, driven mainly by eggs, " +
-      "chicken and cheese, which carry the largest annual drift in the " +
-      "sample basket.",
+    build: basketScenarioAnswer,
   },
   {
     keywords: ["usd", "dollar", "egp", "exchange"],
-    answer:
+    build: () =>
       "In the demo dataset the US dollar moves from about EGP 48.4 to " +
       "EGP 50.4 over the year — a rise of roughly 4%. The step-like path " +
       "mimics small successive devaluations rather than one large jump.",
   },
   {
     keywords: ["gold"],
-    answer:
+    build: () =>
       "Gold closes the demo period at about EGP 7,100 per gram for 24k " +
       "(≈ EGP 6,210 for 21k and EGP 5,330 for 18k), up close to 10% over " +
       "the year — outpacing the dollar's ~4% rise in the same window.",
   },
   {
     keywords: ["inflation", "cpi"],
-    answer:
+    build: () =>
       "The demo CBE urban headline inflation series falls steadily from " +
       "its 2023 peak (above 30%) to roughly 12.5% YoY by October 2026. " +
       "The World Bank annual series shows the same disinflation on a " +
@@ -60,7 +92,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     keywords: ["price", "prices", "cheapest", "most expensive"],
-    answer:
+    build: () =>
       "Across the 15 demo basket products, chicken and feta cheese show " +
       "the strongest increases (about 25% and 20% over the year), while " +
       "salt — deliberately kept stale in the demo dataset — displays the " +
@@ -79,7 +111,7 @@ export function getDemoAssistantReply(question: string): AssistantReply {
     s.keywords.some((k) => normalized.includes(k)),
   );
   return {
-    answer: scenario ? scenario.answer : FALLBACK_DEMO_ANSWER,
+    answer: scenario ? scenario.build() : FALLBACK_DEMO_ANSWER,
     caveat: "demo_scenarios",
   };
 }

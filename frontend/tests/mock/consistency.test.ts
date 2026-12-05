@@ -213,7 +213,9 @@ describe("pipeline datasets", () => {
       expect(run.run_state).toBe(match?.status);
       expect(run.started_at).toBe(match?.started_at);
       expect(run.records_count).toBe(match?.records_count);
-      expect(run.status).not.toBe("never_run");
+      expect(run.run_state).toBe("success");
+      expect(["success", "failed", "running"]).toContain(run.run_state);
+      expect(run.run_state).not.toBe("succeeded");
     }
     const official = sources.find((s) => s.source === "official_file");
     // Authoritative backend contract (api/main.py SOURCE_METADATA on main):
