@@ -5,3 +5,4 @@ tzdata
 xlrd
 beautifulsoup4
 requests
+apache-airflow-providers-microsoft-azure==12.4.0

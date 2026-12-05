@@ -1,10 +1,13 @@
 """DAG template (R4): one function builds the full pipeline for one source.
 
-    start_run -> extract_and_validate -> transform -> quality_gate
+    start_run -> extract_and_validate -> upload_raw -> transform -> quality_gate
               -> load -> post_load_checks -> finish_run
 
 extract_and_validate = extract + save_raw + parse + validate in one task, because
 the connectors (R1) do those steps together in `connector.run(store=True)`.
+upload_raw is an optional offsite copy of today's raw rows to Azure Blob Storage
+(src/common/blob_upload.py); it is skipped when Azure is not configured and it
+never fails the DAG.
 Every run is written to ops.* through src/common/ops_log.py.
 A task that fails for good (after its retries) marks the run as 'failed'.
 """
@@ -20,7 +23,7 @@ from airflow import DAG
 from airflow.exceptions import AirflowFailException
 from airflow.operators.python import PythonOperator
 
-from src.common import ops_log
+from src.common import blob_upload, ops_log
 from src.connectors.base import (
     ChallengeDetectedError,
     IncompleteExtractionError,
@@ -103,6 +106,10 @@ def make_source_dag(dag_id, source, connector_cls, staging_fn, staging_table,
         log.info("Extracted source=%s valid=%d rejected=%d", source, len(valid), len(rejected))
         return {"valid": len(valid), "rejected": len(rejected)}
 
+    def upload_raw(ti):
+        """Offsite copy of today's raw rows to Azure Blob. Never fails the DAG."""
+        blob_upload.upload_raw(source, _run_id(ti))
+
     def transform(ti):
         run_id = _run_id(ti)
         written = _call_staging(staging_fn, run_id)           # rebuild staging from raw
@@ -169,8 +176,8 @@ def make_source_dag(dag_id, source, connector_cls, staging_fn, staging_table,
                 execution_timeout=(extract_timeout
                                    if fn is extract_and_validate else None),
             )
-            for fn in (start_run, extract_and_validate, transform, quality_gate,
-                       load, post_load_checks, finish_run)
+            for fn in (start_run, extract_and_validate, upload_raw, transform,
+                       quality_gate, load, post_load_checks, finish_run)
         ]
         for upstream, downstream in itertools.pairwise(tasks):
             upstream >> downstream

@@ -16,6 +16,11 @@ x-airflow-common: &airflow-common
     AIRFLOW__WEBSERVER__DEFAULT_UI_TIMEZONE: Africa/Cairo
     # Connection id "eco_db" for DAG tasks (etl_user is created by sql/00_databases_roles.sql)
     AIRFLOW_CONN_ECO_DB: postgresql://etl_user:${ETL_USER_PASSWORD}@postgres:5432/${POSTGRES_DB:-eco}
+    # Azure Blob offsite copy of the raw layer (optional, see src/common/blob_upload.py).
+    # Empty AZURE_STORAGE_ACCOUNT = the upload_raw task is skipped. The key lives in .env only.
+    AIRFLOW_CONN_WASB_DEFAULT: '{"conn_type":"wasb","login":"${AZURE_STORAGE_ACCOUNT:-}","password":"${AZURE_STORAGE_KEY:-}"}'
+    AZURE_STORAGE_ACCOUNT: ${AZURE_STORAGE_ACCOUNT:-}
+    AZURE_RAW_CONTAINER: ${AZURE_RAW_CONTAINER:-raw}
     # Official CBE file fallback (task 7.8/4.11): manual download location.
     # The host file lives in ./data/raw_files (git-ignored except .gitkeep),
     # so the manual copy survives container recreation.
