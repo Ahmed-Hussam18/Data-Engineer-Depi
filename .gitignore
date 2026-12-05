@@ -23,3 +23,8 @@ data/raw_files/*
 .idea/
 .DS_Store
 /backups/*.dump
+
+# frontend dev-check scripts: the local .git/info/exclude has a legacy
+# blanket 'scripts/' rule, so re-include the frontend tooling explicitly.
+!frontend/scripts/
+!frontend/tests/scripts/

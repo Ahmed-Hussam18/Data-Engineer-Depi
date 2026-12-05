@@ -1,0 +1,21 @@
+{
+  "name": "Egypt Economic Intelligence",
+  "short_name": "EEI Platform",
+  "description": "Egyptian economic data: staple prices, FX, gold and inflation indicators.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#E3EAE5",
+  "theme_color": "#7FC18F",
+  "icons": [
+    {
+      "src": "/icons/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
