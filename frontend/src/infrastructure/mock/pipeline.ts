@@ -6,9 +6,15 @@
  *   source, with started_at/finished_at/records_count/error_message.
  * - GET /pipeline/sources (Pydantic PipelineSourceRun): run state joined
  *   with the authoritative SOURCE_METADATA from api/main.py — same display
- *   names, frequencies and collection modes. The official_file DAG is
- *   paused and manual (matching docs/sources.md), so ingestion_frequency
- *   is null and collection_mode is "manual".
+ *   names, frequencies and collection modes.
+ *
+ * Frequency semantics (matching the backend contract):
+ * - data_frequency describes the frequency of the underlying data.
+ * - ingestion_frequency describes the configured processing cadence.
+ * - collection_mode describes how the source is collected.
+ * The official_file monthly processing cadence does NOT mean the CBE
+ * workbook is automatically downloaded: collection remains manual
+ * (matching docs/sources.md, task 7.9).
  *
  * Consistency: run_state equals the run status ("succeeded"); a source
  * with no runs would carry run_state "never_run" with null attributes.
@@ -81,7 +87,7 @@ const SOURCE_METADATA: Record<string, {
   official_file: {
     display_name: "CBE Monthly Consumer Price Index (manual file)",
     data_frequency: "monthly",
-    ingestion_frequency: null,
+    ingestion_frequency: "monthly",
     collection_mode: "manual",
   },
 };

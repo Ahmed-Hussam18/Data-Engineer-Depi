@@ -216,7 +216,21 @@ describe("pipeline datasets", () => {
       expect(run.status).not.toBe("never_run");
     }
     const official = sources.find((s) => s.source === "official_file");
+    // Authoritative backend contract (api/main.py SOURCE_METADATA on main):
+    // data_frequency = monthly data; ingestion_frequency = monthly
+    // processing cadence (the DAG's configured schedule); collection_mode =
+    // manual — the cadence does NOT mean the workbook auto-downloads.
+    expect(official?.data_frequency).toBe("monthly");
+    expect(official?.ingestion_frequency).toBe("monthly");
     expect(official?.collection_mode).toBe("manual");
-    expect(official?.ingestion_frequency).toBeNull();
+    // Other source metadata unchanged (scheduled sources).
+    const fxGold = sources.find((s) => s.source === "fx_gold");
+    expect(fxGold?.data_frequency).toBe("daily");
+    expect(fxGold?.ingestion_frequency).toBe("daily");
+    expect(fxGold?.collection_mode).toBe("scheduled");
+    const worldBank = sources.find((s) => s.source === "world_bank");
+    expect(worldBank?.data_frequency).toBe("annual");
+    expect(worldBank?.ingestion_frequency).toBe("weekly");
+    expect(worldBank?.collection_mode).toBe("scheduled");
   });
 });
