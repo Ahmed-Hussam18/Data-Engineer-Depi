@@ -32,7 +32,7 @@ valid, rejected = OfficialFileConnector().run(store=True)   # local file + raw.f
 load_official_file_staging()                                 # rebuild staging from the latest file
 ```
 Download the CBE workbook manually and set `OFFICIAL_FILE_PATH` before triggering the DAG. Keep `OFFICIAL_FILE_AUTO_DOWNLOAD=false`; see `docs/TEAM_SETUP.md` for the exact file location and procedure. The Airflow image needs `xlrd` (added to `docker/airflow/requirements.txt`) to read the `.xls`.
-Schedules: FX/gold daily and World Bank weekly. The official-file DAG has a monthly schedule but stays paused by default; workbook acquisition is manual.
+Schedules: FX/gold daily and World Bank weekly. The official-file DAG has a monthly schedule but must stay paused between manual workbook updates; unpause only to trigger a run after replacing the file, wait for completion, then pause it again.
 
 ## Decisions
 - Gold = international spot price converted to EGP per gram (24/21/18 karat). Not the jeweller's price.
