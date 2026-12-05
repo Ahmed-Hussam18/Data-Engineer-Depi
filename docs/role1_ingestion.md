@@ -23,16 +23,16 @@ load_fx_gold_staging()                                 # rebuild staging from ra
 ```
 Same pattern for `WorldBankConnector` and `load_indicator_staging()`.
 
-Official file (weekly or monthly; the CBE publishes monthly, so monthly is enough):
+Official file (manual workbook collection; the monthly DAG processes the local copy when triggered):
 ```python
 from src.connectors.official_file import OfficialFileConnector
 from src.transform.official_staging import load_official_file_staging
 
-valid, rejected = OfficialFileConnector().run(store=True)   # download + raw.files + parse + validate
+valid, rejected = OfficialFileConnector().run(store=True)   # local file + raw.files + parse + validate
 load_official_file_staging()                                 # rebuild staging from the latest file
 ```
-Set `OFFICIAL_FILE_PATH` to a manually downloaded copy if the CBE site refuses the download (see `docs/sources.md` section 3). The Airflow image needs `xlrd` (added to `docker/airflow/requirements.txt`) to read the `.xls`.
-Schedules: FX/gold daily; World Bank and the official file weekly or monthly.
+Download the CBE workbook manually and set `OFFICIAL_FILE_PATH` before triggering the DAG. Keep `OFFICIAL_FILE_AUTO_DOWNLOAD=false`; see `docs/TEAM_SETUP.md` for the exact file location and procedure. The Airflow image needs `xlrd` (added to `docker/airflow/requirements.txt`) to read the `.xls`.
+Schedules: FX/gold daily and World Bank weekly. The official-file DAG has a monthly schedule but stays paused by default; workbook acquisition is manual.
 
 ## Decisions
 - Gold = international spot price converted to EGP per gram (24/21/18 karat). Not the jeweller's price.
@@ -59,7 +59,7 @@ Schedules: FX/gold daily; World Bank and the official file weekly or monthly.
 | `tests/test_r1_pipeline.py` | fallback URL, "all endpoints failed", World Bank API errors, `run()`, `raw_store` and staging loaders delete only their own source |
 
 ## Run it yourself (collect and stage)
-Needs Python 3.12+ with `python -m pip install -r requirements-dev.txt psycopg2-binary`, and a Postgres database `eco` created from `sql/*.sql` (docker compose does this on first start). Connection: `ECO_DB_URL` (for example `postgresql://etl_user:PASSWORD@localhost:5432/eco`) or the `POSTGRES_*` / `ETL_USER_PASSWORD` variables, see `src/common/raw_store.py`.
+Needs Python 3.12+ with `python -m pip install -r requirements-dev.txt psycopg2-binary`, and a Postgres database `eco` created from `sql/*.sql` (docker compose does this on first start). Connection: `ECO_DB_URL` (for example `postgresql://etl_user:PASSWORD@localhost:5432/eco`) or the `POSTGRES_*` / `ETL_USER_PASSWORD` variables, see `src/common/raw_store.py`. Before the official-file command, set `OFFICIAL_FILE_PATH` to the manually downloaded workbook and keep `OFFICIAL_FILE_AUTO_DOWNLOAD=false`.
 ```bash
 python scripts/backfill_fx_gold.py 2024-03-02 2026-11-26   # FX / gold history (about 20 min, safe to repeat)
 python -c "from src.connectors.world_bank import WorldBankConnector as W; W().run(store=True)"
@@ -79,6 +79,6 @@ Result checked on 2026-11-26: 6993 rows in `staging.fx_gold_clean` (2024-03-02 t
 |---|---|
 | `FX/Gold: all endpoints failed` | The API has no file for that day, or no internet. A single failed day is normal (see gaps). |
 | `World Bank ... Read timed out` | The server is slow. Run the command again. |
-| `Official file download failed ... set OFFICIAL_FILE_PATH` | The CBE firewall refused the script. Download the `.xls` in a browser and set `OFFICIAL_FILE_PATH` to it. |
+| `OFFICIAL_FILE_PATH` unavailable | Place the manually downloaded `.xls` at the configured path and trigger the DAG again; automated downloading is disabled by default. |
 | `Official file: no 'All Items' CPI row ...` | CBE changed the file layout. Look at the file and update `parse_cbe_cpi_workbook()`. |
 | `password authentication failed` | `ECO_DB_URL` or `ETL_USER_PASSWORD` does not match the password used when the database was created. |
