@@ -366,10 +366,7 @@ class IndicatorSeries(BaseModel):
 #                    the DATA itself is annual
 #   static_site   -> metro_daily,           "0 6 * * *"  daily, scheduled;
 #                    data is daily
-#   official_file -> official_file_monthly, "0 6 1 * *"  monthly DAG, but
-#                    the DAG is PAUSED and collection is manual-only by
-#                    default (docs/sources.md, task 7.9): no ingestion
-#                    frequency is advertised, collection_mode = manual
+#   official_file -> monthly processing when the DAG is enabled; workbook collection is manual.
 SOURCE_METADATA = {
     "fx_gold": {
         "display_name": "FX & Gold Rates (fawazahmed0 Currency API)",
@@ -392,7 +389,7 @@ SOURCE_METADATA = {
     "official_file": {
         "display_name": "CBE Monthly Consumer Price Index (manual file)",
         "data_frequency": "monthly",
-        "ingestion_frequency": None,
+        "ingestion_frequency": "monthly",
         "collection_mode": "manual",
     },
 }

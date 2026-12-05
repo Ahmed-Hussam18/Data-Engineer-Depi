@@ -174,10 +174,8 @@ def test_pipeline_sources_returns_all_sources_with_metadata(monkeypatch):
     assert by_source["world_bank"]["collection_mode"] == "scheduled"
     assert by_source["static_site"]["data_frequency"] == "daily"
     assert by_source["official_file"]["data_frequency"] == "monthly"
-    # CBE collection is manual-only by default (docs/sources.md, task 7.9):
-    # the monthly DAG exists but is paused, so no ingestion frequency is
-    # advertised and the mode is manual - never "scheduled".
-    assert by_source["official_file"]["ingestion_frequency"] is None
+    # CBE workbook collection is manual. The DAG processes it monthly when enabled.
+    assert by_source["official_file"]["ingestion_frequency"] == "monthly"
     assert by_source["official_file"]["collection_mode"] == "manual"
     assert by_source["world_bank"]["run_state"] == "success"
     assert response.headers["X-Data-Source"] == "primary"
@@ -193,7 +191,7 @@ def test_pipeline_sources_official_file_is_manual_collection(monkeypatch):
 
     item = result[0]
     assert item["data_frequency"] == "monthly"
-    assert item["ingestion_frequency"] is None
+    assert item["ingestion_frequency"] == "monthly"
     assert item["collection_mode"] == "manual"
 
 
