@@ -55,7 +55,7 @@ it, so the scheduler container is recreated with the mount.
 
 ## B. Real data acquisition (all four sources)
 
-Every DAG is paused on creation. For each source: **unpause first, then
+Every DAG is paused on creation. To bootstrap a source, **unpause first, then
 trigger one manual run** (a manually triggered run of a paused DAG stays
 `queued` and never executes). In the Airflow UI at <http://localhost:8080>:
 unpause the toggle, then use the trigger button. From PowerShell:
@@ -138,12 +138,15 @@ and places it at:
 data/raw_files/cpi--monthly_.xls
 ```
 
-Then unpause and trigger `official_file_monthly` once. The connector registers
+Then unpause and trigger `official_file_monthly` once. Wait for the run to
+finish, then pause this DAG again so its monthly schedule cannot process an
+unchanged workbook automatically. The connector registers
 the file in `raw.files`, the staging builder writes two monthly series
 (`CPI_URBAN_INDEX` as published, and `CPI_URBAN_YOY` computed only where the
 previous year's month exists), and the loader upserts them into
 `dwh.fact_indicator`. Replace the file manually whenever a newer official
-workbook is obtained, then trigger the DAG again.
+workbook is obtained, then unpause, trigger, wait for completion, and pause the
+DAG again.
 
 - Keep `OFFICIAL_FILE_AUTO_DOWNLOAD=false`; automated CBE access has not been
   approved.
@@ -296,5 +299,5 @@ record was rejected (normal for clean runs).
 | 1 | Start the stack, unpause + trigger once | `world_bank_weekly` (full history in one run) |
 | 2 | Unpause + trigger once | `metro_daily` (starts the daily local history) |
 | 3 | Backfill script, then unpause + trigger once | `fx_gold_daily` (2024-03-02 -> today) |
-| 4 | Manual workbook, then unpause + trigger once | `official_file_monthly` (CPI history) |
-| 5 | Leave all four unpaused so the schedules keep the data current | - |
+| 4 | Replace the workbook manually; unpause + trigger once, wait for completion, then pause again | `official_file_monthly` (CPI history) |
+| 5 | Leave only these three unpaused for scheduled collection | `world_bank_weekly`, `metro_daily`, `fx_gold_daily` |
