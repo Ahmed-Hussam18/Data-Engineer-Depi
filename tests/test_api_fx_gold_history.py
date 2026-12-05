@@ -394,6 +394,45 @@ def test_malformed_from_date_returns_400(bad_date):
     assert "from_date" in error.value.detail
 
 
+@pytest.mark.parametrize(
+    "bad_date",
+    [
+        "20261201",       # compact ISO basic format
+        "2026-W49-2",     # ISO week-date format
+    ],
+)
+def test_non_extended_iso_from_date_formats_rejected(bad_date):
+    """Python's date.fromisoformat() accepts compact ('20261201') and week
+    ('2026-W49-2') ISO variants, but the API contract is exactly YYYY-MM-DD:
+    both variants must be rejected with HTTP 400 before parsing."""
+    with pytest.raises(HTTPException) as error:
+        main.get_fx_gold_history(FakeResponse(), from_date=bad_date)
+    assert error.value.status_code == 400
+    assert "YYYY-MM-DD" in error.value.detail
+
+
+@pytest.mark.parametrize(
+    "bad_date",
+    [
+        "20261202",       # compact ISO basic format
+        "2026-W49-3",     # ISO week-date format
+    ],
+)
+def test_non_extended_iso_to_date_formats_rejected(bad_date):
+    with pytest.raises(HTTPException) as error:
+        main.get_fx_gold_history(FakeResponse(), to_date=bad_date)
+    assert error.value.status_code == 400
+    assert "YYYY-MM-DD" in error.value.detail
+
+
+def test_calendar_invalid_day_still_rejected():
+    """The format check passes for 2026-02-30, but calendar validity is still
+    enforced by date.fromisoformat()."""
+    with pytest.raises(HTTPException) as error:
+        main.get_fx_gold_history(FakeResponse(), from_date="2026-02-30")
+    assert error.value.status_code == 400
+
+
 def test_inverted_date_range_returns_400():
     with pytest.raises(HTTPException) as error:
         main.get_fx_gold_history(

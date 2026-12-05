@@ -560,8 +560,22 @@ class FxGoldPoint(BaseModel):
 VALID_GOLD_KARATS = (18, 21, 24)
 
 
+ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
 def _parse_fx_history_date(value: str, label: str) -> date:
-    """Parse an ISO date filter, raising HTTP 400 on malformed input."""
+    """Parse a YYYY-MM-DD date filter, raising HTTP 400 on invalid input.
+
+    The format is checked FIRST: Python's date.fromisoformat() also accepts
+    other ISO variants (compact '20261201', week dates '2026-W49-2'), but the
+    documented API contract is the exact YYYY-MM-DD form. Calendar validity
+    (e.g. 2026-02-30) is then enforced by fromisoformat itself.
+    """
+    if ISO_DATE_RE.fullmatch(value) is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid {label}: '{value}' is not a YYYY-MM-DD date",
+        )
     try:
         return date.fromisoformat(value)
     except ValueError as exc:
