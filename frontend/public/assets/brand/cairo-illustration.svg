@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" role="img" aria-label="Cairo Tower and the pyramids">
+  <!-- sky glow -->
+  <circle cx="168" cy="30" r="16" fill="#BFE3C8" opacity="0.7"/>
+  <circle cx="168" cy="30" r="9" fill="#7FC18F"/>
+  <!-- back dune -->
+  <path d="M0 96 C40 88 80 92 120 96 C160 100 190 97 220 93 L220 120 L0 120 Z" fill="#BFE3C8" opacity="0.8"/>
+  <!-- pyramids (Giza) -->
+  <path d="M116 96 L146 52 L176 96 Z" fill="#9ED3AA"/>
+  <path d="M146 96 L172 60 L198 96 Z" fill="#7FC18F"/>
+  <path d="M146 96 L172 60 L186 96 Z" fill="#5AA571" opacity="0.55"/>
+  <path d="M92 96 L112 68 L132 96 Z" fill="#C9E4CF"/>
+  <!-- Cairo Tower -->
+  <g fill="#2E7D5B">
+    <rect x="52" y="58" width="9" height="38" rx="2"/>
+    <path d="M50 58 L63 58 L61 50 L52 50 Z" opacity="0.85"/>
+    <rect x="51" y="44" width="11" height="8" rx="3"/>
+    <rect x="54.5" y="30" width="4" height="15" rx="1.6"/>
+    <circle cx="56.5" cy="28" r="3.4"/>
+    <!-- lattice hint -->
+    <rect x="54" y="62" width="5" height="30" rx="1" fill="#E3EAE5" opacity="0.35"/>
+  </g>
+  <!-- foreground ground -->
+  <path d="M0 102 C50 96 110 100 160 102 C190 103 210 102 220 100 L220 120 L0 120 Z" fill="#7FC18F" opacity="0.65"/>
+</svg>

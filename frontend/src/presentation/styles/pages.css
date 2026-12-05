@@ -1,0 +1,232 @@
+/* Page-specific styles: overview, prices, compare, assistant, about. */
+
+/* ---------- product detail (Commodity Prices) ---------- */
+.price-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .price-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(260px, 5fr);
+  }
+}
+
+.stat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+}
+
+.stat-list li:last-child {
+  border-bottom: none;
+}
+
+.stat-list .stat__label {
+  color: var(--ink-500);
+}
+
+.stat-list .stat__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- compare ---------- */
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .compare-grid {
+    grid-template-columns: minmax(240px, 4fr) minmax(0, 8fr);
+  }
+}
+
+/* ---------- assistant ---------- */
+.assistant-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  height: calc(100dvh - var(--topbar-height) - var(--bottomnav-height) - env(safe-area-inset-bottom) - 4.5rem);
+  min-height: 380px;
+}
+
+@media (min-width: 768px) {
+  .assistant-layout {
+    height: calc(100dvh - 6rem);
+  }
+}
+
+.chat-log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.25rem 0.1rem;
+}
+
+.chat-bubble {
+  max-width: min(88%, 60ch);
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+
+.chat-bubble--user {
+  align-self: flex-end;
+  background: var(--mint-500);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-bubble--assistant {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-caveat {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: var(--text-xs);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chat-input-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: var(--text-md);
+  background: var(--surface);
+}
+
+.chat-input-row input:focus {
+  border-color: var(--mint-500);
+  outline: none;
+}
+
+.chat-send {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--mint-600);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.chat-send:hover {
+  background: var(--mint-700);
+}
+
+.chat-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--ink-500);
+}
+
+.chip:hover {
+  border-color: var(--mint-300);
+  color: var(--mint-700);
+}
+
+/* ---------- about ---------- */
+.about-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .about-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.team-list li {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-md);
+}
+
+.team-list li:last-child {
+  border-bottom: none;
+}
+
+.source-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.source-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--text-sm);
+  flex-wrap: wrap;
+}
+
+.source-list .badge {
+  flex-shrink: 0;
+}
