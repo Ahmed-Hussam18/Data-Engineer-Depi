@@ -140,8 +140,10 @@ API endpoints (see `/docs` for the interactive page):
 | `GET /products/{product_id}/history` | Price history of one product |
 | `GET /index` | Basket price index by date |
 | `GET /pipeline/status` | Latest status of each pipeline |
+| `GET /pipeline/sources` | Every configured data source with `run_state` (`success` / `failed` / `running` / `never_run`), display name, `data_frequency` (underlying data), `ingestion_frequency` (configured schedule — `null` for the manual-only CBE source) and `collection_mode` (`scheduled` / `manual`) |
+| `GET /indicators` | Economic indicator series grouped per indicator and country (CBE monthly CPI index & YoY, World Bank annual inflation). `data_frequency` distinguishes monthly from annual; documented CBE gaps (2007-09..2008-06, 2009-09..2010-06) are returned as `null` observations inside the observed range — never fabricated |
 
-Successful responses from the four data endpoints carry an `X-Data-Source` header (`primary` or `demo_fallback`) showing which database served the request.
+Successful responses from the data endpoints carry an `X-Data-Source` header (`primary` or `demo_fallback`) showing which database served the request, and the header is **exposed to browsers via CORS** for the development frontend origin `http://localhost:5173` (configurable with the `CORS_ALLOWED_ORIGINS` variable, comma-separated; a `*` configuration is rejected). Indicator `value` fields are serialized as JSON strings to preserve the exact warehouse `NUMERIC(18,6)` precision; missing observations stay `null`.
 
 ## Basket index
 
