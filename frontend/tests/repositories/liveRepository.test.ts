@@ -141,8 +141,10 @@ describe("LiveApiRepository", () => {
   // documented backend values are recognized. Anything else (missing, null,
   // unrecognized) is "unknown" — never silently "primary" (PR #79 final fix).
 
-  const healthBody = (activeDatabase: string | undefined) => ({
+  const healthBody = (activeDatabase: string | null | undefined) => ({
     status: "ok",
+    // undefined -> the field is omitted entirely;
+    // null      -> the field is present with an explicit JSON null.
     ...(activeDatabase === undefined
       ? {}
       : { active_database: activeDatabase }),
@@ -189,5 +191,17 @@ describe("LiveApiRepository", () => {
     const result = await new LiveApiRepository().getHealth();
     expect(result.source).toBe("unknown");
     expect("active_database" in (result.data as object)).toBe(false);
+  });
+
+  it("maps a null health active_database to source 'unknown' and preserves the null", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(healthBody(null))),
+    );
+    const result = await new LiveApiRepository().getHealth();
+    expect(result.source).toBe("unknown");
+    // the original JSON null is preserved verbatim in the response data —
+    // it is never replaced with a default value or an empty string
+    expect(result.data.active_database).toBeNull();
   });
 });
