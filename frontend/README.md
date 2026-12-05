@@ -68,8 +68,8 @@ Rules enforced by tests (`tests/repositories/contractParity.test.ts`):
 
 ## Known backend dependencies
 
-- `serving.v_fx_gold_daily` / `v_fx_gold_vs_index` (sql/65) are not exposed
-  by `api/main.py` yet — the UI reports this honestly in Live Mode and serves
-  labeled demo data in Demo Mode.
+- `serving.v_fx_gold_daily` (sql/65) is exposed through `GET /fx-gold/history`
+  and is used in Live Mode; Demo Mode serves labeled demo data for the same
+  contract. `v_fx_gold_vs_index` remains unexposed by `api/main.py`.
 - No AI assistant endpoint exists — Demo Mode shows labeled predefined
   scenarios; Live Mode states that the endpoint is pending.

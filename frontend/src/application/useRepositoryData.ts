@@ -29,29 +29,78 @@ export interface DataState<T> {
   error: string | null;
 }
 
+/** Internal state, tagged with the mode that produced it. */
+export interface ModeTaggedState<T> extends DataState<T> {
+  mode: "live" | "demo";
+}
+
+const LOADING_STATE: DataState<never> = {
+  data: null,
+  source: null,
+  loading: true,
+  error: null,
+};
+
+/**
+ * Pure state projection — the ONLY place the internally stored repository
+ * state becomes visible to the UI.
+ *
+ * The stored state is tagged with the mode that produced it. When that tag
+ * differs from the currently selected mode, previous-mode data is NEVER
+ * exposed: the projection returns a clean loading state (data: null,
+ * source: null, error: null). Because this runs during render — not inside
+ * an effect — the FIRST render after a mode switch is already safe: Demo
+ * values can never flash while Live is selected (and vice versa), and
+ * Compare FX options can never be derived from another mode's rows.
+ * A late response from an obsolete request cannot leak either: responses
+ * are stored with the mode that started them, so an outdated tag is
+ * projected as loading, never as data.
+ */
+export function projectModeState<T>(
+  mode: "live" | "demo",
+  stored: ModeTaggedState<T> | null,
+): DataState<T> {
+  if (stored === null || stored.mode !== mode) {
+    return LOADING_STATE as DataState<T>;
+  }
+  // Plain DataState only: the internal mode tag never reaches consumers.
+  return {
+    data: stored.data,
+    source: stored.source,
+    loading: stored.loading,
+    error: stored.error,
+  };
+}
+
 export function useRepositoryData<T>(
   fetcher: (repository: PlatformRepository) => Promise<{ data: T; source: DataSourceLabel }>,
   deps: DependencyList,
 ): DataState<T> {
   const { mode } = useDataMode();
-  const [state, setState] = useState<DataState<T>>({
-    data: null,
-    source: null,
-    loading: true,
-    error: null,
-  });
+  const [stored, setStored] = useState<ModeTaggedState<T> | null>(null);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
 
   useEffect(() => {
     const repository = getRepository(mode);
+    const startedMode = mode; // responses are tagged with the starting mode
     let cancelled = false;
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    // A new request resets the state for this mode: previous data and
+    // source (even from the same mode, e.g. a changed product id) are not
+    // retained across requests.
+    setStored({
+      mode: startedMode,
+      data: null,
+      source: null,
+      loading: true,
+      error: null,
+    });
     fetcherRef
       .current(repository)
       .then((result) => {
         if (!cancelled) {
-          setState({
+          setStored({
+            mode: startedMode,
             data: result.data,
             source: result.source,
             loading: false,
@@ -63,7 +112,8 @@ export function useRepositoryData<T>(
         if (cancelled) return;
         // HTTP/network errors surface as errors — the mode is NEVER switched
         // and mock data is NEVER substituted for live data.
-        setState({
+        setStored({
+          mode: startedMode,
           data: null,
           source: null,
           loading: false,
@@ -76,7 +126,9 @@ export function useRepositoryData<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, ...deps]);
 
-  return state;
+  // Computed during render: no previous-mode data can be exposed even on the
+  // first render after a mode switch (before any effect has run).
+  return projectModeState(mode, stored);
 }
 
 /** Convenience hook: the repository for the current mode. */
