@@ -12,6 +12,7 @@ import type {
   PipelineStatusRow,
   PriceHistoryPoint,
 } from "../domain/models";
+import type { DataSourceLabel } from "../domain/models";
 import { useRepositoryData, type DataState } from "./useRepositoryData";
 
 export function useLatestPrices(): DataState<LatestPrice[]> {
@@ -19,7 +20,19 @@ export function useLatestPrices(): DataState<LatestPrice[]> {
 }
 
 export function useProductHistory(productId: string): DataState<PriceHistoryPoint[]> {
-  return useRepositoryData((repo) => repo.getProductHistory(productId), [productId]);
+  return useRepositoryData(
+    (repo) =>
+      productId
+        ? repo.getProductHistory(productId)
+        : // No selection yet (prices still loading): resolve to an empty,
+          // unlabeled result WITHOUT any HTTP request — this avoids issuing a
+          // malformed GET /products//history before a product id exists.
+          Promise.resolve({
+            data: [] as PriceHistoryPoint[],
+            source: "unknown" as DataSourceLabel,
+          }),
+    [productId],
+  );
 }
 
 export function useBasketIndex(): DataState<BasketIndexPoint[]> {
