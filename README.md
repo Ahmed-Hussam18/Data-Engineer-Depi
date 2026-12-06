@@ -134,6 +134,55 @@ pytest
 
 GitHub Actions runs four CI jobs on every push/PR: `test` (Ruff, compose/HAProxy validation, the full pytest suite and a live Docker failover exercise), `fresh-checkout` (clean clone boots and serves data without any private backup), `frontend` (typecheck, lint, Vitest, build) and `airflow-tests` (DAG regression tests in the real Airflow image).
 
+## AI Assistant (Groq)
+
+The AI Assistant answers questions about the platform's **own data** — basket
+prices, the basket index, USD/EGP, gold and inflation — using **Groq** with
+the model `openai/gpt-oss-120b` (configurable through `GROQ_MODEL`).
+
+**Setup:**
+
+1. Create a **free API key** at <https://console.groq.com/keys> (Groq console →
+   API Keys → *Create API Key*).
+2. Put it in your git-ignored `.env`:
+   `GROQ_API_KEY=gsk_…` (placeholders live in `.env.example`; the model and a
+   request timeout are configurable via `GROQ_MODEL` and
+   `GROQ_TIMEOUT_SECONDS`).
+3. Restart the API: `docker compose up -d --build api`.
+
+**How it works:** `POST /assistant/chat` sends the conversation to Groq with a
+small allowlisted set of **read-only tools** (fixed, parameterized SQL over
+the `serving` views — latest prices, product history, basket index, FX/gold
+history, indicator series, FX-vs-basket summary). The model can never write
+SQL, user text is never interpolated into queries, and charts returned in the
+response are built **server-side from the actual tool rows only**. Answers are
+given in the language of the question (Arabic or English), cite the serving
+view they came from, and state openly when data is missing.
+
+```json
+POST /assistant/chat
+{ "messages": [ { "role": "user", "content": "What is the latest USD/EGP rate?" } ] }
+
+200 →
+{
+  "answer": "Latest USD/EGP rate: 53.895 EGP per USD (2026-12-05)…",
+  "chart": null,
+  "sources": ["serving.v_fx_gold_daily"],
+  "data_source": "primary"
+}
+```
+
+`chart` is `null` or `{ type, title, series: [{ label, points: [{date,
+value}] }] }` and is rendered by the frontend with its existing chart
+component.
+
+**Modes:** in **Demo Mode** the assistant shows clearly labeled predefined
+scenarios (no AI involved). In **Live Mode** it calls the real endpoint;
+without `GROQ_API_KEY` the endpoint answers `503 "not configured"` and every
+other API route keeps working. **Free-tier rate limits** apply (requests and
+tokens per minute) — the endpoint answers HTTP 429 with a friendly message
+when they are hit. The key never reaches the frontend, logs, tests or Git.
+
 ## Data sources
 
 | Source | Technique | Data | Schedule |

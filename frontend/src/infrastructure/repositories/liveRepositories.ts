@@ -15,12 +15,13 @@ import type {
   HealthInfo,
   IndicatorSeries,
   LatestPrice,
+  LiveAssistantReply,
   PipelineSourceRun,
   PipelineStatusRow,
   PriceHistoryPoint,
 } from "../../domain/models";
 import { endpoints } from "../api/apiConfig";
-import { fetchJson } from "../api/httpClient";
+import { fetchJson, postJson } from "../api/httpClient";
 import { type PlatformRepository } from "./contracts";
 
 export class LiveApiRepository implements PlatformRepository {
@@ -94,6 +95,24 @@ export class LiveApiRepository implements PlatformRepository {
     // served database comes from the X-Data-Source response header.
     const { data, dataSource } = await fetchJson<FxGoldPoint[]>(
       endpoints.fxGoldHistory,
+    );
+    return { data, source: dataSource ?? "unknown" };
+  }
+
+  /**
+   * POST /assistant/chat — the real AI assistant (Groq tool-calling grounded
+   * in the platform's serving views). The key lives in the backend; the
+   * frontend only sends conversation messages and receives the answer plus
+   * an optional chart built server-side from actual tool rows.
+   */
+  async assistantChat(
+    messages: { role: "user" | "assistant"; content: string }[],
+    options: { signal?: AbortSignal; timeoutMs?: number } = {},
+  ): Promise<DataSourceResult<LiveAssistantReply>> {
+    const { data, dataSource } = await postJson<LiveAssistantReply>(
+      endpoints.assistantChat,
+      { messages },
+      options,
     );
     return { data, source: dataSource ?? "unknown" };
   }

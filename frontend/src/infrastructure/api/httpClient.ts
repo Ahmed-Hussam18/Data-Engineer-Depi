@@ -38,26 +38,60 @@ export async function fetchJson<T>(
   path: string,
   options: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<FetchJsonResult<T>> {
+  return requestJson<T>("GET", path, undefined, options);
+}
+
+/**
+ * POST variant with the exact same contract as fetchJson: JSON body, JSON
+ * parsing, timeout/abort support, X-Data-Source captured from the response
+ * header only, and errors surfaced as typed errors (never fallbacks).
+ */
+export async function postJson<T>(
+  path: string,
+  body: unknown,
+  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<FetchJsonResult<T>> {
+  return requestJson<T>("POST", path, JSON.stringify(body), options);
+}
+
+async function requestJson<T>(
+  method: "GET" | "POST",
+  path: string,
+  jsonBody: string | undefined,
+  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<FetchJsonResult<T>> {
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
     options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   );
-  // Propagate an external abort (e.g. component unmount) into our controller.
-  options.signal?.addEventListener("abort", () => controller.abort(), {
-    once: true,
-  });
+  // Propagate an external abort (e.g. a mode switch or component unmount).
+  // Also handle signals that were aborted before this request started.
+  const externalSignal = options.signal;
+  const propagateAbort = () => controller.abort();
+  if (externalSignal?.aborted) {
+    controller.abort();
+  } else {
+    externalSignal?.addEventListener("abort", propagateAbort, { once: true });
+  }
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
       signal: controller.signal,
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...(jsonBody !== undefined
+          ? { "Content-Type": "application/json" }
+          : {}),
+      },
+      body: jsonBody,
     });
     if (!response.ok) {
       let detail = response.statusText;
       try {
-        const body = (await response.json()) as { detail?: string };
-        if (body?.detail) detail = body.detail;
+        const errorBody = (await response.json()) as { detail?: string };
+        if (errorBody?.detail) detail = errorBody.detail;
       } catch {
         // body was not JSON; keep the status text
       }
@@ -79,5 +113,6 @@ export async function fetchJson<T>(
     );
   } finally {
     clearTimeout(timeout);
+    externalSignal?.removeEventListener("abort", propagateAbort);
   }
 }

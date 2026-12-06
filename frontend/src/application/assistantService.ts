@@ -1,20 +1,22 @@
 /**
  * AI Assistant service (application layer).
  *
- * IMPORTANT (project spec, section 7.F): the backend has NO AI endpoint
- * (api/main.py exposes no chat/assistant route). The assistant boundary is
- * kept here, separate from the UI, so a real endpoint can be plugged in
- * later without touching presentation code.
- *
  * - Demo Mode: a small set of clearly labeled predefined demonstration
  *   scenarios. Every demo answer carries caveat "demo_scenarios" so the UI
  *   renders it as "Demo scenario — predefined answer, not AI-generated".
  *   Answers are computed from the actual demo datasets where relevant, so
  *   numbers quoted in scenarios stay consistent with the charts.
- * - Live Mode: no endpoint exists yet → the reply carries caveat
- *   "endpoint_unavailable". We never pretend operational AI exists.
+ * - Live Mode: the REAL backend endpoint (POST /assistant/chat, Groq
+ *   tool-calling grounded in the platform's serving views). Errors surface
+ *   as thrown errors — never as a silent Demo fallback.
  */
-import type { AssistantCaveat, AssistantReply } from "../domain/models";
+import type {
+  AssistantCaveat,
+  AssistantReply,
+  ChatMessage,
+  LiveAssistantReply,
+} from "../domain/models";
+import { LiveApiRepository } from "../infrastructure/repositories/liveRepositories";
 import { buildBasketIndex } from "../infrastructure/mock/basketIndex";
 import { DEMO_END_DATE } from "../infrastructure/mock/generators";
 
@@ -116,17 +118,42 @@ export function getDemoAssistantReply(question: string): AssistantReply {
   };
 }
 
-const LIVE_UNAVAILABLE_ANSWER =
-  "The AI Assistant backend endpoint is not implemented yet " +
-  "(api/main.py currently has no assistant/chat route). In Live Mode this " +
-  "interface shows the real connection state instead of simulated answers. " +
-  "Switch to Demo Mode to preview the conversation experience with clearly " +
-  "labeled demonstration scenarios.";
+const liveRepo = new LiveApiRepository();
 
-export function getLiveAssistantReply(_question: string): AssistantReply {
+/** Bounded recent conversation history sent to the backend. */
+const LIVE_HISTORY_MESSAGES = 8;
+// Three tool rounds can require a fourth 30s Groq call for the final answer,
+// plus bounded DB reads. Keep the larger timeout scoped to chat only.
+export const LIVE_ASSISTANT_TIMEOUT_MS = 150_000;
+
+/**
+ * Send the recent conversation to the real backend endpoint
+ * (POST /assistant/chat). Throws on missing configuration, connection
+ * failures, provider rate limits and server errors — the caller decides how
+ * to display them; there is NEVER a silent Demo fallback.
+ */
+export async function sendLiveAssistantChat(
+  messages: ChatMessage[],
+  options: { signal?: AbortSignal } = {},
+): Promise<LiveAssistantReply> {
+  const recent = messages.slice(-LIVE_HISTORY_MESSAGES);
+  const payload = recent.map((message) => ({
+    role: message.role,
+    content: message.text,
+  }));
+  const result = await liveRepo.assistantChat(payload, {
+    signal: options.signal,
+    timeoutMs: LIVE_ASSISTANT_TIMEOUT_MS,
+  });
+  const data = result.data;
+  if (typeof data.answer !== "string" || !data.answer.trim()) {
+    throw new Error("The assistant returned an invalid response.");
+  }
   return {
-    answer: LIVE_UNAVAILABLE_ANSWER,
-    caveat: "endpoint_unavailable",
+    answer: data.answer,
+    chart: data.chart ?? null,
+    sources: Array.isArray(data.sources) ? data.sources : [],
+    dataSource: result.source,
   };
 }
 
@@ -142,8 +169,6 @@ export function caveatLabel(caveat: AssistantCaveat): string {
   switch (caveat) {
     case "demo_scenarios":
       return "Demo scenario — predefined answer, not AI-generated";
-    case "endpoint_unavailable":
-      return "AI endpoint not available in the backend yet";
     default:
       return "";
   }
