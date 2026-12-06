@@ -177,11 +177,13 @@ describe("assistant Live Mode — real backend endpoint", () => {
 
     const pending = sendLiveAssistantChat([question]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    // attach the rejection expectation BEFORE the abort fires
+    const rejection = expect(pending).rejects.toThrow(/aborted or timed out/i);
     await vi.advanceTimersByTimeAsync(15_001);
     expect(requestSignal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(LIVE_ASSISTANT_TIMEOUT_MS - 15_001);
     expect(requestSignal?.aborted).toBe(true);
-    await expect(pending).rejects.toThrow(/aborted or timed out/i);
+    await rejection;
   });
 
   it("propagates an explicit abort signal to the in-flight HTTP request", async () => {

@@ -169,8 +169,6 @@ export function caveatLabel(caveat: AssistantCaveat): string {
   switch (caveat) {
     case "demo_scenarios":
       return "Demo scenario — predefined answer, not AI-generated";
-    case "endpoint_unavailable":
-      return "AI endpoint not available in the backend yet";
     default:
       return "";
   }

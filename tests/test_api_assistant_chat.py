@@ -488,3 +488,59 @@ def test_indicator_chart_uses_display_name_and_context():
     assert "Urban inflation rate" in chart.title
     assert "Egypt" in chart.title
     assert "%" in chart.title
+
+
+def test_product_chart_falls_back_when_the_view_has_no_name():
+    """Rows without a real product_name (and no product_id in the row) fall
+    back to the human "Basket product" label — never the generic bare word
+    "product" — and never fabricate metadata."""
+    rows = [
+        {"price_date": date(2026, 12, 4), "price": 42.0},
+        {"price_date": date(2026, 12, 3), "price": 41.0},
+    ]
+
+    chart = main._assistant_chart_from_tools([("product_price_history", rows)])
+    assert chart is not None
+    assert chart.series[0].label == "Basket product (EGP)"
+    assert "product" != chart.series[0].label
+
+
+def test_indicator_chart_falls_back_to_code_when_name_is_missing():
+    rows = [
+        {"indicator_code": "CPI_URBAN_YOY", "indicator_name": None,
+         "unit": None, "country": None,
+         "period_date": date(2026, 12, 1), "value": 13.2},
+        {"indicator_code": "CPI_URBAN_YOY", "indicator_name": None,
+         "unit": None, "country": None,
+         "period_date": date(2026, 11, 1), "value": 13.8},
+    ]
+
+    chart = main._assistant_chart_from_tools([("indicator_series", rows)])
+    assert chart is not None
+    # code-only fallback (no invented display name, unit or country)
+    assert chart.title == "CPI_URBAN_YOY series"
+    assert chart.series[0].label == "CPI_URBAN_YOY"
+
+
+def test_chart_points_come_only_from_real_rows_and_keep_nulls():
+    """Chart points mirror the actual view rows 1:1 (dates, nulls) and the
+    chart builder never invents observations."""
+    rows = [
+        {"index_date": date(2026, 12, 4), "index_value": Decimal("100.0"),
+         "products_count": 15, "products_missing": 2},
+        {"index_date": date(2026, 12, 3), "index_value": None,
+         "products_count": 15, "products_missing": 3},
+        {"index_date": date(2026, 12, 2), "index_value": Decimal("99.8"),
+         "products_count": 15, "products_missing": 0},
+    ]
+
+    chart = main._assistant_chart_from_tools([("basket_index_history", rows)])
+    assert chart is not None
+    points = chart.series[0].points
+    assert [(p.date, p.value) for p in points] == [
+        ("2026-12-02", 99.8),
+        ("2026-12-03", None),          # missing observation stays null
+        ("2026-12-04", 100.0),
+    ]
+    # exactly as many points as real rows — nothing invented
+    assert len(points) == len(rows)

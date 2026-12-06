@@ -155,10 +155,7 @@ export interface FxGoldPoint {
  * serving views); Demo Mode uses explicitly labeled predefined scenarios.
  * ---------------------------------------------------------------------------
  */
-export type AssistantCaveat =
-  | "none"
-  | "demo_scenarios"
-  | "endpoint_unavailable";
+export type AssistantCaveat = "none" | "demo_scenarios";
 
 /** One dated point of an assistant-generated chart (real tool rows only). */
 export interface AssistantChartPoint {
