@@ -12,14 +12,38 @@ import type {
   PipelineStatusRow,
   PriceHistoryPoint,
 } from "../domain/models";
+import type { DataSourceLabel } from "../domain/models";
+import type { PlatformRepository } from "../infrastructure/repositories/contracts";
 import { useRepositoryData, type DataState } from "./useRepositoryData";
 
 export function useLatestPrices(): DataState<LatestPrice[]> {
   return useRepositoryData((repo) => repo.getLatestPrices(), []);
 }
 
+/**
+ * Production fetcher used by `useProductHistory` — the single source of the
+ * no-selection guard, so tests exercise the exact production behavior.
+ *
+ * With a product id: fetch that product's history from the repository.
+ * Without one (prices still loading): resolve to an empty, unlabeled result
+ * WITHOUT any HTTP request — this avoids issuing a malformed
+ * GET /products//history before a product id exists.
+ */
+export function productHistoryFetcher(
+  productId: string,
+  repository: PlatformRepository,
+): Promise<{ data: PriceHistoryPoint[]; source: DataSourceLabel }> {
+  if (productId) {
+    return repository.getProductHistory(productId);
+  }
+  return Promise.resolve({ data: [], source: "unknown" });
+}
+
 export function useProductHistory(productId: string): DataState<PriceHistoryPoint[]> {
-  return useRepositoryData((repo) => repo.getProductHistory(productId), [productId]);
+  return useRepositoryData(
+    (repo) => productHistoryFetcher(productId, repo),
+    [productId],
+  );
 }
 
 export function useBasketIndex(): DataState<BasketIndexPoint[]> {
