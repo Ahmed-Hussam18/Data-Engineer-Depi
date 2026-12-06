@@ -27,9 +27,10 @@ copy of the raw rows collected by the run to a private Azure Blob container;
 it is skipped when `AZURE_STORAGE_ACCOUNT` is empty, and cloud problems are
 logged as a `raw_upload` warning instead of failing the DAG.
 
-The quality gate runs before loading; rejected records are logged and never
-reach the warehouse. Cleaned data is loaded into the star schema with UPSERTs
-in explicit transactions. All consumers read **only** the `serving` views:
+Cleaned data is loaded into the star schema with UPSERTs in explicit
+transactions. Data access is split by responsibility: **Airflow (the ETL)
+writes** the `raw`, `staging`, `dwh` and `ops` layers, while both read-side
+consumers read **only** the `serving` views:
 
 - **FastAPI** reads the serving views directly and adds
   `X-Data-Source` (`primary` / `demo_fallback`) to every data response.
@@ -38,7 +39,11 @@ in explicit transactions. All consumers read **only** the `serving` views:
   never touches the database directly, and its AI Assistant is a demo chat UI
   with predefined scenarios (no AI backend exists yet).
 - **Grafana** connects to PostgreSQL through the HAProxy `db-router` service
-  (not through FastAPI), so dashboards keep working during a failover.
+  (not through FastAPI) with the read-only `reader` role. All of its panels
+  query `serving` views — the Pipeline Health dashboard reads
+  `v_source_run_state`, `v_rejected_summary` and `v_quality_summary`, which
+  summarize the `ops` audit data written by Airflow; Grafana never queries
+  `ops` tables directly.
 
 | Schema | Purpose |
 |---|---|
