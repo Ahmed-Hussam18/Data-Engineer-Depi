@@ -10,6 +10,16 @@ confirm every service is healthy with `docker compose ps` (full walkthrough:
 `docs/TEAM_SETUP.md`). All Airflow DAGs start paused — unpause in the UI
 (`http://localhost:8080`) when a live collection run is part of the demo.
 
+Start the React frontend in a separate terminal from the repository root:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the dashboard at <http://localhost:5173>.
+
 ---
 
 ## 1. R2 — Scraping & Cleaning Lead (Ali Ahmed farag)
@@ -86,8 +96,8 @@ Azure raw upload (`dags/`, `src/quality/checks.py`, `src/common/ops_log.py`,
 (`docker-compose.yml`, `api/main.py`, `grafana/`, `.github/workflows/ci.yml`).
 
 **Demo (≈5–7 min):**
-1. `docker compose up -d --build` from a clean checkout — one command starts
-   everything (evidence: checklist 8.9, verified clean-machine run).
+1. `docker compose up -d --build` starts the backend services from a clean
+   checkout (evidence: checklist 8.9). Start React using the steps above.
 2. GitHub Actions CI: four jobs (test incl. live failover, fresh-checkout,
    frontend, airflow-tests) all green on `main`.
 3. Frontend tour: **Overview** (6 KPIs, Economic Trends, prices + data
