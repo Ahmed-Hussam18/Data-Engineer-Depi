@@ -10,7 +10,7 @@
  * state — nothing is hardcoded from the reference mock, and missing
  * observations stay gaps (never fabricated).
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import {
   useBasketIndex,
@@ -94,7 +94,6 @@ export function OverviewPage() {
   const indicators = useIndicators();
   const pipeline = usePipelineSources();
   const prices = useLatestPrices();
-  const [trendsView, setTrendsView] = useState<"trend" | "empty">("trend");
 
   // ---- basket index -------------------------------------------------------
   const indexPoints = useMemo(
@@ -367,40 +366,16 @@ export function OverviewPage() {
             <div className="prices-card__note">Normalized indicators (base = 100)</div>
           </div>
           <div className="trends-legend">
-            {trendsView === "trend" &&
-              trendSeries.map((s) => (
-                <span key={s.label}>
-                  <i style={{ background: s.color }} />
-                  {s.label}
-                </span>
-              ))}
-            <span className="period-picker" role="group" aria-label="Trends view">
-              <button
-                type="button"
-                className={trendsView === "trend" ? "is-active" : ""}
-                onClick={() => setTrendsView("trend")}
-                aria-pressed={trendsView === "trend"}
-              >
-                Trend
-              </button>
-              <button
-                type="button"
-                className={trendsView === "empty" ? "is-active" : ""}
-                onClick={() => setTrendsView("empty")}
-                aria-pressed={trendsView === "empty"}
-              >
-                Empty state
-              </button>
-            </span>
+            {trendSeries.map((s) => (
+              <span key={s.label}>
+                <i style={{ background: s.color }} />
+                {s.label}
+              </span>
+            ))}
           </div>
         </div>
 
-        {trendsView === "empty" ? (
-          <span className="state-block">
-            No observations available for the selected period. Missing data is
-            shown as a gap — never as an invented value.
-          </span>
-        ) : trendSeries.length === 0 ? (
+        {trendSeries.length === 0 ? (
           basket.loading || fxGold.loading || indicators.loading ? (
             <LoadingState />
           ) : (
@@ -425,10 +400,10 @@ export function OverviewPage() {
 
         <div className="trends-footer">
           {trendRange
-            ? `Sources: Metro Markets / CBE / CAPMAS, fx_gold · Period shown: ${formatDate(
+            ? `Sources: Metro Markets / CBE CPI / fx_gold · Period shown: ${formatDate(
                 trendRange.first,
               )} – ${formatDate(trendRange.last)}`
-            : "Sources: Metro Markets / CBE / CAPMAS, fx_gold"}
+            : "Sources: Metro Markets / CBE CPI / fx_gold"}
         </div>
       </section>
 
