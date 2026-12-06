@@ -10,14 +10,35 @@ Graduation project, DEPI Data Engineering track.
 - Keeps the raw data, then cleans it in staging with quality checks before loading.
 - Loads a star schema with SCD Type 2 on products, so price and product history is kept.
 - Computes a basket price index and a USD / gold analysis in SQL views.
-- Serves the results through FastAPI and two Grafana dashboards.
+- Serves the results through FastAPI, a React dashboard and two Grafana dashboards.
 - Runs on a schedule with Airflow, and logs every run, rejected record and quality check in the `ops` schema.
 
 ## Architecture
 
 ![Architecture](docs/architecture.png)
 
-same 8 tasks: `start_run > extract_and_validate > upload_raw > transform > quality_gate > load > post_load_checks > finish_run`. `upload_raw` is an optional offsite copy of the raw rows collected by the run to a private Azure Blob container; it is skipped when `AZURE_STORAGE_ACCOUNT` is empty, and cloud problems are logged as a `raw_upload` warning instead of failing the DAG.
+Four data sources feed four production pipelines (plus a separate sample
+`hello_dag`): Python connectors fetch, parse, validate and clean/normalize the
+data, then persist it **exactly as received** into the `raw` layer. Airflow
+2.11 orchestrates every pipeline through the same eight tasks:
+`start_run → extract_and_validate → upload_raw → transform → quality_gate →
+load → post_load_checks → finish_run`. `upload_raw` is an **optional** offsite
+copy of the raw rows collected by the run to a private Azure Blob container;
+it is skipped when `AZURE_STORAGE_ACCOUNT` is empty, and cloud problems are
+logged as a `raw_upload` warning instead of failing the DAG.
+
+The quality gate runs before loading; rejected records are logged and never
+reach the warehouse. Cleaned data is loaded into the star schema with UPSERTs
+in explicit transactions. All consumers read **only** the `serving` views:
+
+- **FastAPI** reads the serving views directly and adds
+  `X-Data-Source` (`primary` / `demo_fallback`) to every data response.
+- The **React frontend** (Overview, Commodity Prices, Economic Indicators,
+  Compare & Analyze, AI Assistant, About) consumes FastAPI over HTTP — it
+  never touches the database directly, and its AI Assistant is a demo chat UI
+  with predefined scenarios (no AI backend exists yet).
+- **Grafana** connects to PostgreSQL through the HAProxy `db-router` service
+  (not through FastAPI), so dashboards keep working during a failover.
 
 | Schema | Purpose |
 |---|---|
@@ -106,7 +127,7 @@ python -m pip install -r requirements-dev.txt -r api/requirements.txt
 pytest
 ```
 
-GitHub Actions runs lint and pytest on every push.
+GitHub Actions runs four CI jobs on every push/PR: `test` (Ruff, compose/HAProxy validation, the full pytest suite and a live Docker failover exercise), `fresh-checkout` (clean clone boots and serves data without any private backup), `frontend` (typecheck, lint, Vitest, build) and `airflow-tests` (DAG regression tests in the real Airflow image).
 
 ## Data sources
 

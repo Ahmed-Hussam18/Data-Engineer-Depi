@@ -24,6 +24,11 @@ data/raw_files/*
 .DS_Store
 /backups/*.dump
 
+# Phase 6 local delivery evidence (screenshots/video) — never committed
+artifacts/phase6/
+# old frontend screenshot/test-evidence output (regenerable by scripts)
+frontend/screenshots/
+
 # frontend dev-check scripts: the local .git/info/exclude has a legacy
 # blanket 'scripts/' rule, so re-include the frontend tooling explicitly.
 !frontend/scripts/

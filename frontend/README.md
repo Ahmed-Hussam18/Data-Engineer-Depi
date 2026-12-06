@@ -29,7 +29,7 @@ VITE_API_BASE_URL=http://localhost:8000
 | `npm run test` | Vitest unit tests (domain, mock consistency, repositories) |
 | `npm run icons` | Regenerate favicon.ico / apple-touch-icon / PWA icons from the logo SVG |
 | `node scripts/responsive-check.mjs` | Playwright checks at 360/390/768/1024/1440/1920 px |
-| `node scripts/live-mode-check.mjs` | Live-error / Demo-fallback behavior checks + screenshots |
+| `node scripts/live-mode-check.mjs` | Live-error / Demo-fallback behavior checks (no screenshots) |
 
 ## Architecture
 

@@ -1,18 +1,15 @@
 /**
- * Live Mode behavior checks + visual screenshots.
+ * Live Mode behavior checks.
  * The backend is NOT running during this test (it needs the full Postgres
  * stack); this verifies exactly the required failure behavior:
  * - Live Mode shows a clear error state (no silent Demo fallback)
  * - the user's selected mode stays "live"
  * - Demo Mode still works fully with the backend stopped
- * Also captures screenshots of key pages in both modes.
+ * No screenshots are produced (the owner keeps no screenshot/video evidence).
  */
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { BASE, startPreviewServer, stopPreviewServer } from "./preview-server.mjs";
-
-mkdirSync(new URL("../screenshots", import.meta.url).pathname.replace(/^\/(?=[A-Za-z]:)/, ""), { recursive: true });
 
 const server = await startPreviewServer();
 
@@ -52,28 +49,21 @@ const check = (name, ok, detail = "") => {
   const persisted = await page.evaluate(() => localStorage.getItem("eeip.data-mode"));
   check("mode persisted to localStorage", persisted === "demo");
 
-  await page.screenshot({ path: "screenshots/overview-demo-desktop.png", fullPage: false });
   await context.close();
 }
 
-// ---------- Demo Mode screenshots (backend stopped) ----------
+// ---------- Demo Mode behavior (backend stopped) ----------
 {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await page.addInitScript(() => {
     window.localStorage.setItem("eeip.data-mode", "demo");
   });
-  for (const [route, file] of [
-    ["/", "overview-demo-desktop.png"],
-    ["/prices", "prices-demo-desktop.png"],
-    ["/indicators", "indicators-demo-desktop.png"],
-    ["/compare", "compare-demo-desktop.png"],
-    ["/assistant", "assistant-demo-desktop.png"],
-    ["/about", "about-demo-desktop.png"],
-  ]) {
+  for (const route of ["/", "/prices", "/indicators", "/compare", "/assistant", "/about"]) {
     await page.goto(`${BASE}${route}`, { waitUntil: "networkidle" });
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `screenshots/${file}` });
+    const errors = await page.locator(".state-block--error").count();
+    check(`demo mode ${route} renders without an error state`, errors === 0, `got ${errors}`);
   }
   await context.close();
 
@@ -83,10 +73,12 @@ const check = (name, ok, detail = "") => {
     window.localStorage.setItem("eeip.data-mode", "demo");
   });
   await mpage.goto(`${BASE}/prices`, { waitUntil: "networkidle" });
-  await mpage.screenshot({ path: "screenshots/prices-demo-mobile-390.png", fullPage: true });
+  const mobileRows = await mpage.locator(".data-table tbody tr").count();
+  check("demo mode mobile /prices renders rows as cards", mobileRows >= 10, `got ${mobileRows}`);
   await mpage.goto(`${BASE}/`, { waitUntil: "networkidle" });
   await mpage.click(".bottom-nav__item:has-text('More')");
-  await mpage.screenshot({ path: "screenshots/drawer-demo-mobile-390.png" });
+  const drawerLinks = await mpage.locator(".drawer__link").count();
+  check("demo mode mobile drawer lists all 6 pages", drawerLinks === 6, `got ${drawerLinks}`);
   await mobile.close();
 }
 
