@@ -6,7 +6,7 @@
  * domain normalization (base = 100) OUTSIDE presentation components.
  * The UI receives ready-to-render series.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { normalizeBase100, sliceLastDays, type SeriesPoint } from "../domain/calculations";
 import type { DataSourceLabel, FxGoldPoint } from "../domain/models";
 import { getRepository } from "./useRepositoryData";
@@ -100,6 +100,40 @@ interface CompareState {
   error: string | null;
 }
 
+/** State while a comparison request is running: no retained data. */
+export function resetCompareState(): CompareState {
+  return { series: [], source: null, loading: true, error: null };
+}
+
+/**
+ * Pure assembly of the final comparison state from the raw per-selection
+ * series: slice to the period, normalize (base = 100) when asked, assign
+ * deterministic colors, and compute the shared source label (a single value
+ * only when every selection came from the same source — never mixing).
+ */
+export function assembleCompareSeries(
+  rawSeries: { label: string; points: SeriesPoint[]; source: DataSourceLabel | null }[],
+  periodDays: number,
+  normalize: boolean,
+): { series: CompareSeries[]; source: DataSourceLabel | null } {
+  const distinctSources = [...new Set(rawSeries.map((s) => s.source))];
+  const badgeSource = distinctSources.length === 1 ? distinctSources[0] : null;
+  const sliced = rawSeries.map((s) => ({
+    label: s.label,
+    points: sliceLastDays(s.points, periodDays),
+  }));
+  const finalSeries = normalize
+    ? normalizeBase100(sliced)
+    : sliced.map((s) => ({ label: s.label, points: s.points }));
+  return {
+    series: finalSeries.map((s, i) => ({
+      ...s,
+      color: COMPARE_COLORS[i % COMPARE_COLORS.length],
+    })),
+    source: badgeSource,
+  };
+}
+
 /**
  * Fetch the raw series for the current selections from the active
  * repository, slice to the period, and normalize (base = 100) when asked.
@@ -112,12 +146,9 @@ export function useCompareSeries(
   normalize: boolean,
 ): CompareState {
   const { mode } = useDataMode();
-  const [state, setState] = useState<CompareState>({
-    series: [],
-    source: null,
-    loading: true,
-    error: null,
-  });
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const [state, setState] = useState<CompareState>(resetCompareState);
 
   useEffect(() => {
     if (selections.length === 0) {
@@ -125,8 +156,11 @@ export function useCompareSeries(
       return;
     }
     const repository = getRepository(mode);
+    const startedMode = mode; // responses are tagged with the starting mode
     let cancelled = false;
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    // A new request fully resets the state: series/source from the previous
+    // request (or the previous MODE) are never retained while loading.
+    setState(resetCompareState());
 
     const loaders = selections.map(async (selection) => {
       const points: SeriesPoint[] = [];
@@ -170,31 +204,19 @@ export function useCompareSeries(
 
     Promise.all(loaders)
       .then((rawSeries) => {
-        if (cancelled) return;
-        const distinctSources = [
-          ...new Set(rawSeries.map((s) => s.source)),
-        ];
-        const badgeSource =
-          distinctSources.length === 1 ? distinctSources[0] : null;
-        const sliced = rawSeries.map((s) => ({
-          label: s.label,
-          points: sliceLastDays(s.points, periodDays),
-        }));
-        const finalSeries = normalize
-          ? normalizeBase100(sliced)
-          : sliced.map((s) => ({ label: s.label, points: s.points }));
+        // stale protection (two independent guards): the effect cleanup
+        // cancels outdated runs, AND a response started for another mode is
+        // dropped even if cancellation was missed — previous-mode series can
+        // never overwrite the currently selected mode's state.
+        if (cancelled || startedMode !== modeRef.current) return;
         setState({
-          series: finalSeries.map((s, i) => ({
-            ...s,
-            color: COMPARE_COLORS[i % COMPARE_COLORS.length],
-          })),
-          source: badgeSource,
+          ...assembleCompareSeries(rawSeries, periodDays, normalize),
           loading: false,
           error: null,
         });
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
+        if (cancelled || startedMode !== modeRef.current) return;
         const message = err instanceof Error ? err.message : String(err);
         setState({
           series: [],
