@@ -134,9 +134,9 @@ export interface HealthInfo {
 /*
  * ---------------------------------------------------------------------------
  * FX & gold (mirrors serving.v_fx_gold_daily, sql/65_serving_fx_gold.sql).
- * NOTE: the FastAPI app does NOT expose these views over HTTP yet — see
- * infrastructure/repositories/liveRepositories.ts and the project report.
- * Demo Mode serves them; Live Mode reports the endpoint as missing.
+ * Live Mode fetches these through the backend endpoint GET /fx-gold/history
+ * (infrastructure/repositories/liveRepositories.ts); Demo Mode serves
+ * deterministic sample data for the same contract.
  * ---------------------------------------------------------------------------
  */
 export interface FxGoldPoint {

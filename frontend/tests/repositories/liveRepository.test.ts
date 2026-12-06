@@ -3,8 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveApiRepository } from "../../src/infrastructure/repositories/liveRepositories";
-import { MissingEndpointError } from "../../src/infrastructure/repositories/contracts";
-import type { LatestPrice } from "../../src/domain/models";
+import type { FxGoldPoint, LatestPrice } from "../../src/domain/models";
 
 function jsonResponse(
   body: unknown,
@@ -113,14 +112,129 @@ describe("LiveApiRepository", () => {
     );
   });
 
-  it("reports the FX/gold endpoint as missing instead of inventing it", async () => {
-    const fetchMock = vi.fn();
+  // ---------------------------------------------------- getFxGoldDaily
+  // Backed by the merged GET /fx-gold/history endpoint (serves
+  // serving.v_fx_gold_daily). The response must pass through unchanged,
+  // JSON numbers stay numbers, JSON nulls stay null, and the served
+  // database comes from the X-Data-Source header only.
+
+  const currencyPoint: FxGoldPoint = {
+    source: "fx_gold",
+    code: "USD",
+    kind: "currency",
+    karat: null,
+    rate_date: "2026-12-02",
+    rate: 53.841066,
+    pct_change: -0.0019251859118523116,
+  };
+
+  const goldPoint: FxGoldPoint = {
+    source: "fx_gold",
+    code: "XAU",
+    kind: "gold",
+    karat: 21,
+    rate_date: "2026-12-02",
+    rate: 6230.0,
+    pct_change: 0.0113,
+  };
+
+  it("fetches FX/gold history from the centralized /fx-gold/history endpoint", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse([currencyPoint, goldPoint], { "x-data-source": "primary" }),
+      );
     vi.stubGlobal("fetch", fetchMock);
-    await expect(new LiveApiRepository().getFxGoldDaily()).rejects.toBeInstanceOf(
-      MissingEndpointError,
+    await new LiveApiRepository().getFxGoldDaily();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/fx-gold\/history$/),
+      expect.anything(),
     );
-    // no HTTP call is attempted at all
-    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns the FxGoldPoint response unchanged with source 'primary'", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse([currencyPoint, goldPoint], { "x-data-source": "primary" }),
+      ),
+    );
+    const result = await new LiveApiRepository().getFxGoldDaily();
+    expect(result.data).toEqual([currencyPoint, goldPoint]); // unchanged
+    expect(result.source).toBe("primary");
+  });
+
+  it("preserves JSON numbers and nulls in FX/gold points", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse(
+          [
+            currencyPoint,
+            // series start: pct_change is null (view's LAG behavior)
+            { ...goldPoint, rate_date: "2026-12-01", pct_change: null },
+          ],
+          { "x-data-source": "primary" },
+        ),
+      ),
+    );
+    const result = await new LiveApiRepository().getFxGoldDaily();
+    const [currency, goldStart] = result.data;
+    // numbers stay numbers — never strings
+    expect(typeof currency.rate).toBe("number");
+    expect(currency.rate).toBe(53.841066);
+    expect(typeof currency.pct_change).toBe("number");
+    // nulls preserved: currency karat and the first day's pct_change
+    expect(currency.karat).toBeNull();
+    expect(goldStart.pct_change).toBeNull();
+    // gold karat preserved as a number
+    expect((result.data[1].karat as number) | 0).toBe(21);
+  });
+
+  it("labels the FX/gold source demo_fallback when the header says so", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse([currencyPoint], { "x-data-source": "demo_fallback" }),
+      ),
+    );
+    const result = await new LiveApiRepository().getFxGoldDaily();
+    expect(result.source).toBe("demo_fallback");
+    expect(result.data).toEqual([currencyPoint]);
+  });
+
+  it("labels the FX/gold source unknown for a missing or invalid header", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse([currencyPoint], {}))
+        .mockResolvedValueOnce(
+          jsonResponse([currencyPoint], { "x-data-source": "some-other-database" }),
+        ),
+    );
+    const repository = new LiveApiRepository();
+    expect((await repository.getFxGoldDaily()).source).toBe("unknown");
+    expect((await repository.getFxGoldDaily()).source).toBe("unknown");
+  });
+
+  it("throws on FX/gold HTTP errors — it never falls back to demo data", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({ detail: "No configured database could serve this request" }, {}, 503),
+      ),
+    );
+    await expect(new LiveApiRepository().getFxGoldDaily()).rejects.toThrow(
+      /503/,
+    );
+  });
+
+  it("throws a network error for FX/gold when the backend is unreachable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(new LiveApiRepository().getFxGoldDaily()).rejects.toThrow(
+      /Backend unreachable/,
+    );
   });
 
   it("builds the product history URL with the encoded product id", async () => {

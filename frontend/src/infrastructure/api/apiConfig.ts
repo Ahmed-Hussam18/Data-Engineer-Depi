@@ -16,4 +16,5 @@ export const endpoints = {
   pipelineStatus: "/pipeline/status",
   pipelineSources: "/pipeline/sources",
   indicators: "/indicators",
+  fxGoldHistory: "/fx-gold/history",
 } as const;

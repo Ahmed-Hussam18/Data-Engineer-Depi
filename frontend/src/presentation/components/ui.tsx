@@ -87,18 +87,6 @@ export function ErrorState({ message }: { message: string }) {
   );
 }
 
-export function MissingEndpointState({ message }: { message: string }) {
-  return (
-    <div className="state-block state-block--error" role="alert">
-      <span className="badge badge--warn">Backend endpoint not implemented</span>
-      <span>{message}</span>
-      <small>
-        Demo Mode provides a clearly labeled simulated dataset for this view.
-      </small>
-    </div>
-  );
-}
-
 export function EmptyState({ message }: { message: string }) {
   return (
     <div className="state-block">

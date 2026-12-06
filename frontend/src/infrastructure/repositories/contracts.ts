@@ -18,19 +18,6 @@ import type {
   PriceHistoryPoint,
 } from "../../domain/models";
 
-/**
- * Thrown by repository methods whose backing backend endpoint does not
- * exist yet (e.g. FX/gold: serving.v_fx_gold_daily exists as a SQL view
- * but api/main.py does not expose it). The UI renders a clear
- * "endpoint not available" state — it must not fabricate data in Live Mode.
- */
-export class MissingEndpointError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "MissingEndpointError";
-  }
-}
-
 export interface PlatformRepository {
   readonly kind: "live" | "demo";
 
@@ -43,10 +30,9 @@ export interface PlatformRepository {
   getIndicators(): Promise<DataSourceResult<IndicatorSeries[]>>;
 
   /**
-   * FX & gold daily rates (serving.v_fx_gold_daily). The backend does not
-   * expose this view over HTTP yet; the live implementation rejects with
-   * MissingEndpointError and the demo implementation returns consistent
-   * demo data.
+   * FX & gold daily rates (backed by GET /fx-gold/history, which serves
+   * serving.v_fx_gold_daily). The live implementation fetches the real
+   * backend data; the demo implementation returns consistent demo data.
    */
   getFxGoldDaily(): Promise<DataSourceResult<FxGoldPoint[]>>;
 }
