@@ -13,6 +13,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getDemoAssistantReply,
+  LIVE_ASSISTANT_TIMEOUT_MS,
   sendLiveAssistantChat,
 } from "../../src/application/assistantService";
 import type { ChatMessage } from "../../src/domain/models";
@@ -107,6 +108,7 @@ describe("assistant Live Mode — real backend endpoint", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("POSTs the bounded conversation to /assistant/chat and maps the reply", async () => {
@@ -141,6 +143,7 @@ describe("assistant Live Mode — real backend endpoint", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toMatch(/\/assistant\/chat$/);
     expect(init.method).toBe("POST");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     const sent = JSON.parse(init.body as string);
     // bounded recent history: only role/content are sent
     expect(sent.messages).toEqual([
@@ -153,6 +156,57 @@ describe("assistant Live Mode — real backend endpoint", () => {
     expect(reply.chart?.series[0].points[0].value).toBe(53.9);
     expect(reply.sources).toEqual(["serving.v_fx_gold_daily"]);
     expect(reply.dataSource).toBe("primary");
+  });
+
+  it("uses a chat timeout long enough for three sequential backend provider calls", async () => {
+    expect(LIVE_ASSISTANT_TIMEOUT_MS).toBeGreaterThan(90_000);
+    vi.useFakeTimers();
+    let requestSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          requestSignal = init?.signal as AbortSignal | undefined;
+          requestSignal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Aborted", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = sendLiveAssistantChat([question]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(15_001);
+    expect(requestSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(LIVE_ASSISTANT_TIMEOUT_MS - 15_001);
+    expect(requestSignal?.aborted).toBe(true);
+    await expect(pending).rejects.toThrow(/aborted or timed out/i);
+  });
+
+  it("propagates an explicit abort signal to the in-flight HTTP request", async () => {
+    let requestSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          requestSignal = init?.signal as AbortSignal | undefined;
+          requestSignal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Aborted", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const controller = new AbortController();
+    const pending = sendLiveAssistantChat([question], {
+      signal: controller.signal,
+    });
+    controller.abort();
+
+    expect(requestSignal?.aborted).toBe(true);
+    await expect(pending).rejects.toThrow(/aborted or timed out/i);
   });
 
   it("treats provider rate limits as errors — never a Demo fallback", async () => {

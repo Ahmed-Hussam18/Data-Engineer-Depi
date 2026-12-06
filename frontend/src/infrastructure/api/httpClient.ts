@@ -65,10 +65,15 @@ async function requestJson<T>(
     () => controller.abort(),
     options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   );
-  // Propagate an external abort (e.g. component unmount) into our controller.
-  options.signal?.addEventListener("abort", () => controller.abort(), {
-    once: true,
-  });
+  // Propagate an external abort (e.g. a mode switch or component unmount).
+  // Also handle signals that were aborted before this request started.
+  const externalSignal = options.signal;
+  const propagateAbort = () => controller.abort();
+  if (externalSignal?.aborted) {
+    controller.abort();
+  } else {
+    externalSignal?.addEventListener("abort", propagateAbort, { once: true });
+  }
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -108,5 +113,6 @@ async function requestJson<T>(
     );
   } finally {
     clearTimeout(timeout);
+    externalSignal?.removeEventListener("abort", propagateAbort);
   }
 }

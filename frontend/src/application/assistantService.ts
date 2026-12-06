@@ -122,6 +122,9 @@ const liveRepo = new LiveApiRepository();
 
 /** Bounded recent conversation history sent to the backend. */
 const LIVE_HISTORY_MESSAGES = 8;
+// Three sequential 30s Groq calls plus bounded DB reads can exceed the
+// generic 15s API timeout. Keep the larger timeout scoped to chat only.
+export const LIVE_ASSISTANT_TIMEOUT_MS = 120_000;
 
 /**
  * Send the recent conversation to the real backend endpoint
@@ -131,13 +134,17 @@ const LIVE_HISTORY_MESSAGES = 8;
  */
 export async function sendLiveAssistantChat(
   messages: ChatMessage[],
+  options: { signal?: AbortSignal } = {},
 ): Promise<LiveAssistantReply> {
   const recent = messages.slice(-LIVE_HISTORY_MESSAGES);
   const payload = recent.map((message) => ({
     role: message.role,
     content: message.text,
   }));
-  const result = await liveRepo.assistantChat(payload);
+  const result = await liveRepo.assistantChat(payload, {
+    signal: options.signal,
+    timeoutMs: LIVE_ASSISTANT_TIMEOUT_MS,
+  });
   const data = result.data;
   if (typeof data.answer !== "string" || !data.answer.trim()) {
     throw new Error("The assistant returned an invalid response.");

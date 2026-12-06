@@ -107,10 +107,12 @@ export class LiveApiRepository implements PlatformRepository {
    */
   async assistantChat(
     messages: { role: "user" | "assistant"; content: string }[],
+    options: { signal?: AbortSignal; timeoutMs?: number } = {},
   ): Promise<DataSourceResult<LiveAssistantReply>> {
     const { data, dataSource } = await postJson<LiveAssistantReply>(
       endpoints.assistantChat,
       { messages },
+      options,
     );
     return { data, source: dataSource ?? "unknown" };
   }

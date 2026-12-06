@@ -424,3 +424,67 @@ def test_valid_request_reaches_provider_with_bounded_history(monkeypatch):
     assert sent[-1]["content"] == "final question"
     # bounded history: at most the newest 12 user/assistant turns are sent
     assert len(sent) - 1 <= main.ASSISTANT_MAX_MESSAGES
+
+
+def test_product_history_chart_uses_product_name_returned_by_view():
+    rows = [
+        {
+            "product_id": "4613",
+            "product_name": "Egyptian rice",
+            "category": "Grains",
+            "source": "metro",
+            "price_date": date(2026, 12, 4),
+            "price": 42.0,
+        },
+        {
+            "product_id": "4613",
+            "product_name": "Egyptian rice",
+            "category": "Grains",
+            "source": "metro",
+            "price_date": date(2026, 12, 3),
+            "price": 41.0,
+        },
+    ]
+
+    query, params = main._tool_product_price_history({"product_id": "4613"})
+    assert "product_name" in query
+    assert "product_id" in query
+    assert params == ("4613",)
+
+    chart = main._assistant_chart_from_tools([("product_price_history", rows)])
+    assert chart is not None
+    assert "Egyptian rice" in chart.title
+    assert chart.series[0].label == "Egyptian rice (EGP)"
+
+
+def test_indicator_chart_uses_display_name_and_context():
+    rows = [
+        {
+            "indicator_code": "CPI_URBAN_YOY",
+            "indicator_name": "Urban inflation rate",
+            "unit": "%",
+            "country": "Egypt",
+            "period_date": date(2026, 12, 1),
+            "value": 13.2,
+        },
+        {
+            "indicator_code": "CPI_URBAN_YOY",
+            "indicator_name": "Urban inflation rate",
+            "unit": "%",
+            "country": "Egypt",
+            "period_date": date(2026, 11, 1),
+            "value": 13.8,
+        },
+    ]
+
+    query, params = main._tool_indicator_series({"indicator_code": "CPI_URBAN_YOY"})
+    assert "indicator_name" in query
+    assert "country" in query
+    assert "unit" in query
+    assert params == ("CPI_URBAN_YOY",)
+
+    chart = main._assistant_chart_from_tools([("indicator_series", rows)])
+    assert chart is not None
+    assert "Urban inflation rate" in chart.title
+    assert "Egypt" in chart.title
+    assert "%" in chart.title

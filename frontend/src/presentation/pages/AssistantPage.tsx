@@ -17,6 +17,7 @@ import {
   getDemoAssistantReply,
   sendLiveAssistantChat,
 } from "../../application/assistantService";
+import { AssistantRequestGuard } from "../../application/assistantRequestGuard";
 import { COMPARE_COLORS } from "../../application/compareService";
 import { useDataMode } from "../../application/DataModeContext";
 import type { AssistantChart, ChatMessage } from "../../domain/models";
@@ -52,14 +53,22 @@ export function AssistantPage() {
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const requestGuardRef = useRef(new AssistantRequestGuard());
+  const modeRef = useRef(mode);
+  // Update during render so a response resolving immediately after a mode
+  // change is stale even before the passive effect runs.
+  modeRef.current = mode;
 
-  // reset the conversation when the mode changes so demo and live
-  // conversations never mix
+  // Abort and invalidate Live requests before resetting the conversation.
   useEffect(() => {
+    requestGuardRef.current.cancel();
     setMessages(mode === "demo" ? [WELCOME_DEMO] : [WELCOME_LIVE]);
     setInput("");
     setPending(false);
   }, [mode]);
+
+  // Do not leave an API request running when the assistant page unmounts.
+  useEffect(() => () => requestGuardRef.current.cancel(), []);
 
   const scrollToLog = () => {
     requestAnimationFrame(() => {
@@ -95,12 +104,21 @@ export function AssistantPage() {
       return;
     }
 
-    // Live Mode: the real endpoint. Errors land in the conversation as
-    // honest error messages — the mode is NEVER switched and Demo data is
-    // never substituted.
+    // Live Mode request is tied to the selected mode. Switching modes or
+    // unmounting aborts and invalidates it so stale replies cannot be shown.
+    const requestMode = mode;
+    const request = requestGuardRef.current.start();
     setPending(true);
     try {
-      const reply = await sendLiveAssistantChat(withUser);
+      const reply = await sendLiveAssistantChat(withUser, {
+        signal: request.signal,
+      });
+      if (
+        !requestGuardRef.current.isCurrent(request.id) ||
+        modeRef.current !== requestMode
+      ) {
+        return;
+      }
       setMessages((prev) => [
         ...prev,
         {
@@ -113,6 +131,14 @@ export function AssistantPage() {
         },
       ]);
     } catch (error) {
+      // Abort/stale failures are expected during a mode switch or unmount.
+      if (
+        request.signal.aborted ||
+        !requestGuardRef.current.isCurrent(request.id) ||
+        modeRef.current !== requestMode
+      ) {
+        return;
+      }
       const message = error instanceof Error ? error.message : String(error);
       setMessages((prev) => [
         ...prev,
@@ -124,8 +150,11 @@ export function AssistantPage() {
         },
       ]);
     } finally {
-      setPending(false);
-      scrollToLog();
+      if (requestGuardRef.current.isCurrent(request.id)) {
+        requestGuardRef.current.finish(request.id);
+        setPending(false);
+        scrollToLog();
+      }
     }
   };
 

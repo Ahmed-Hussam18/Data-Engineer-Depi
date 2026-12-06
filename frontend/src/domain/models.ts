@@ -151,9 +151,8 @@ export interface FxGoldPoint {
 
 /*
  * ---------------------------------------------------------------------------
- * AI assistant (no backend endpoint exists; see the project report).
- * The assistant boundary is kept separate so a real endpoint can be plugged
- * in later without touching the UI.
+ * AI assistant — Live Mode uses POST /assistant/chat (Groq, grounded in
+ * serving views); Demo Mode uses explicitly labeled predefined scenarios.
  * ---------------------------------------------------------------------------
  */
 export type AssistantCaveat =

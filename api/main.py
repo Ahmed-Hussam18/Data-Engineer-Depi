@@ -904,7 +904,10 @@ def _groq_chat_completion(payload: dict):
     """
     from groq import Groq
 
-    client = Groq(api_key=_groq_api_key(), timeout=GROQ_TIMEOUT_SECONDS)
+    # Disable SDK retries so the three-call tool loop has a predictable time bound.
+    client = Groq(
+        api_key=_groq_api_key(), timeout=GROQ_TIMEOUT_SECONDS, max_retries=0
+    )
     completion = client.chat.completions.create(**payload)
     return completion.choices[0].message
 
@@ -921,7 +924,8 @@ def _tool_product_price_history(args: dict):
     if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", product_id) is None:
         raise ValueError("invalid product_id")
     return (
-        "SELECT price_date, price, unit_price, pct_change "
+        "SELECT product_id, product_name, category, source, price_date, "
+        "price, unit_price, pct_change "
         "FROM serving.v_product_history WHERE product_id = %s "
         "ORDER BY price_date DESC LIMIT " + str(ASSISTANT_MAX_ROWS),
         (product_id,),
@@ -963,7 +967,8 @@ def _tool_indicator_series(args: dict):
         raise ValueError("unknown indicator_code")
     return (
         (
-            "SELECT period_date, value FROM serving.v_indicator_series "
+            "SELECT source, indicator_code, indicator_name, unit, country, "
+            "period_date, value FROM serving.v_indicator_series "
             "WHERE indicator_code = %s "
             "ORDER BY period_date DESC LIMIT 120"
         ),
@@ -1143,7 +1148,9 @@ def _assistant_chart_from_tools(tool_results: list) -> AssistantChart | None:
         )
     elif name == "product_price_history":
         first = dict(rows[0]) if rows else {}
-        product = str(first.get("product_name") or first.get("product_id") or "product")
+        product = str(
+            first.get("product_name") or first.get("product_id") or "Basket product"
+        )
         chart = AssistantChart(
             type="line",
             title=f"{product} - price history (EGP)",
@@ -1166,11 +1173,24 @@ def _assistant_chart_from_tools(tool_results: list) -> AssistantChart | None:
             series=[AssistantChartSeries(label=label, points=_points("rate_date", "rate"))],
         )
     elif name == "indicator_series":
-        code = str(dict(rows[0]).get("indicator_code", "indicator")) if rows else "indicator"
+        first = dict(rows[0]) if rows else {}
+        indicator = str(
+            first.get("indicator_name") or first.get("indicator_code") or "Economic indicator"
+        )
+        context = [
+            str(value)
+            for value in (first.get("country"), first.get("unit"))
+            if value
+        ]
+        label = f"{indicator} ({", ".join(context)})" if context else indicator
         chart = AssistantChart(
             type="line",
-            title=f"{code} series",
-            series=[AssistantChartSeries(label=code, points=_points("period_date", "value"))],
+            title=f"{label} series",
+            series=[
+                AssistantChartSeries(
+                    label=label, points=_points("period_date", "value")
+                )
+            ],
         )
 
     if chart is None:
