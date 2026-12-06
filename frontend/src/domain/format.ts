@@ -68,3 +68,27 @@ export function formatDateTime(iso: string | null | undefined): string {
     minute: "2-digit",
   });
 }
+
+/**
+ * Compact relative time ("2h ago") for recency indicators, or "N/A".
+ * Pure and deterministic: intervals are computed against `now` (injectable
+ * for tests). Intervals beyond a week fall back to the absolute date.
+ */
+export function formatRelativeTime(
+  iso: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!iso) return "N/A";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "N/A";
+  const seconds = Math.max(0, Math.round((now.getTime() - then) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  // beyond a week: absolute date (formatDate expects the YYYY-MM-DD part)
+  return formatDate(iso.slice(0, 10));
+}

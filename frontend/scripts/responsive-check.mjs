@@ -107,17 +107,20 @@ for (const width of WIDTHS) {
       check(`${label} 'No recent price' state`, noRecent >= 1, `got ${noRecent}`);
     }
 
-    // wave present & non-interactive
-    const wave = await page.evaluate(() => {
-      const el = document.querySelector(".wave");
-      if (!el) return null;
-      const style = getComputedStyle(el);
-      return { pointerEvents: style.pointerEvents, height: style.height };
-    });
+    // reference design shell: pale-green canvas everywhere + Cairo
+    // illustration anchored in the desktop sidebar (sidebar is display:none
+    // on mobile, but the element is still in the DOM)
+    const shell = await page.evaluate(() => ({
+      canvas: document.querySelector(".page-canvas") !== null,
+      canvasPointerEvents: document.querySelector(".page-canvas")
+        ? getComputedStyle(document.querySelector(".page-canvas")).pointerEvents
+        : null,
+      illustration: document.querySelector(".sidebar__illustration") !== null,
+    }));
     check(
-      `${label} wave background`,
-      wave !== null && wave.pointerEvents === "none",
-      wave ? `h=${wave.height}` : "missing",
+      `${label} reference shell (canvas + sidebar illustration)`,
+      shell.canvas && shell.canvasPointerEvents === "none" && shell.illustration,
+      JSON.stringify(shell),
     );
   }
 

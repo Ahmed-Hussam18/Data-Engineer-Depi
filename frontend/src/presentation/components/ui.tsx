@@ -3,7 +3,6 @@
  */
 import type { ReactNode } from "react";
 import type { DataSourceLabel } from "../../domain/models";
-import { ArrowDownIcon, ArrowUpIcon } from "./Icons";
 
 /** Live / Demo / backend-fallback / unknown indicator badge. */
 export function DataSourceBadge({ source }: { source: DataSourceLabel | null }) {
@@ -35,32 +34,64 @@ export function DataSourceBadge({ source }: { source: DataSourceLabel | null }) 
 interface KpiCardProps {
   label: string;
   value: string;
+  /** Delta rendered as the light-green chip next to the value (reference). */
   delta?: number | null;
-  meta?: string;
+  /** Muted sub line under the value (e.g. "EGP per USD"). */
+  sub?: string;
+  /** Small neutral chip under the value (e.g. "Monthly" / "Annual"). */
+  subChip?: string | null;
+  /** 2–3 line muted description (e.g. the basket index note). */
+  description?: string;
+  /** Small muted footer lines under the divider (source / date). */
+  footerLines?: string[];
+  /** Small green dot in the card's top-right corner (pipeline card). */
+  dot?: boolean;
+  /** Honest state badges (loading / API error / empty). */
   children?: ReactNode;
 }
 
-export function KpiCard({ label, value, delta, meta, children }: KpiCardProps) {
-  const deltaClass =
-    delta === null || delta === undefined
-      ? ""
-      : delta >= 0
-        ? "kpi__delta kpi__delta--up"
-        : "kpi__delta kpi__delta--down";
+/**
+ * Compact KPI tile matching the reference design: small muted label, large
+ * dark value (with optional delta chip), sub line or chip, optional
+ * description, and a divider + small muted footer lines.
+ */
+export function KpiCard({
+  label,
+  value,
+  delta,
+  sub,
+  subChip,
+  description,
+  footerLines = [],
+  dot,
+  children,
+}: KpiCardProps) {
   return (
     <div className="card kpi">
-      <span className="kpi__label">{label}</span>
-      <span className="kpi__value">{value}</span>
-      <span className="kpi__meta">
+      <span className="kpi__label">
+        {label}
+        {dot && <i className="kpi__dot" aria-hidden="true" />}
+      </span>
+      <span className="kpi__value-row">
+        <span className="kpi__value">{value}</span>
         {delta !== null && delta !== undefined && (
-          <span className={deltaClass}>
-            {delta >= 0 ? <ArrowUpIcon size={12} /> : <ArrowDownIcon size={12} />}
-            {`${Math.abs(delta).toFixed(1)}%`}
+          <span className={`kpi__delta-chip ${delta >= 0 ? "is-up" : "is-down"}`}>
+            {delta >= 0 ? "+" : "−"}
+            {Math.abs(delta).toFixed(2)}%
           </span>
         )}
-        {meta && <span>{meta}</span>}
       </span>
+      {sub && <span className="kpi__sub">{sub}</span>}
+      {subChip && <span className="kpi__sub-chip">{subChip}</span>}
+      {description && <span className="kpi__description">{description}</span>}
       {children}
+      {footerLines.length > 0 && (
+        <span className="kpi__footer">
+          {footerLines.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </span>
+      )}
     </div>
   );
 }

@@ -1,5 +1,193 @@
 /* Page-specific styles: overview, prices, compare, assistant, about. */
 
+/* ---------- overview (reference layout) ---------- */
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+/* six compact KPI tiles in one row on wide screens */
+.overview .kpi-grid--six {
+  grid-template-columns: repeat(auto-fit, minmax(min(46%, 200px), 1fr));
+}
+
+/* 3 × 2 on mid widths so the tiles stay balanced */
+@media (min-width: 900px) and (max-width: 1179px) {
+  .overview .kpi-grid--six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .overview .kpi-grid--six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.trends-card {
+  padding: 1.15rem 1.25rem 0.9rem;
+}
+
+.trends-card .card__header {
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.trends-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-700);
+}
+
+.trends-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.trends-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.trends-footer {
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--text-xs);
+  color: var(--ink-400);
+}
+
+/* two-column bottom section (prices 2/3, sources 1/3) */
+.overview-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: stretch;
+}
+
+@media (min-width: 1000px) {
+  .overview-bottom {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.prices-card .card__header {
+  margin-bottom: 0.4rem;
+}
+
+.prices-card__note {
+  font-size: var(--text-xs);
+  color: var(--ink-400);
+}
+
+.prices-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.6rem;
+}
+
+.prices-card__link {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--mint-700);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.prices-card__link:hover {
+  text-decoration: underline;
+}
+
+/* data sources rows — long source names wrap instead of scrolling */
+.sources-table th,
+.sources-table td {
+  white-space: normal;
+}
+
+.sources-table .sources__name {
+  font-weight: 600;
+  color: var(--ink-900);
+  font-size: var(--text-sm);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  line-height: 1.35;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-400);
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.status-dot.badge--ok {
+  background: var(--ok);
+}
+
+.status-dot.badge--err {
+  background: var(--err);
+}
+
+.status-dot.badge--info {
+  background: var(--info);
+}
+
+.status-dot.badge--warn {
+  background: var(--warn);
+}
+
+.sources-table .sources__name .status-dot {
+  margin-top: 5px;
+}
+
+.sources-table .badge {
+  text-transform: capitalize;
+}
+
+.sources-table .sources__lastrun {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-400);
+  font-weight: 400;
+  margin-top: 0.1rem;
+}
+
+.sources-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.6rem;
+  font-size: var(--text-sm);
+}
+
+.sources-card__summary {
+  color: var(--mint-700);
+  font-weight: 600;
+}
+
+.sources-card__summary.is-muted {
+  color: var(--ink-400);
+  font-weight: 550;
+}
+
 /* ---------- product detail (Commodity Prices) ---------- */
 .price-grid {
   display: grid;

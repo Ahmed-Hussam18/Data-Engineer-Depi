@@ -23,6 +23,8 @@ interface LineChartProps {
   series: ChartSeries[];
   height?: number;
   formatY?: (value: number) => string;
+  /** Optional custom x-axis label formatting (defaults to "01 Nov" style). */
+  xLabelFormat?: (date: string) => string;
 }
 
 const PAD = { top: 12, right: 14, bottom: 24, left: 50 };
@@ -50,6 +52,7 @@ export function LineChart({
   series,
   height = 240,
   formatY = formatValue,
+  xLabelFormat = (date: string) => formatDate(date).slice(0, 6),
 }: LineChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -217,7 +220,7 @@ export function LineChart({
               fontSize="10"
               fill="var(--ink-400)"
             >
-              {formatDate(date).slice(0, 6)}
+              {xLabelFormat(date)}
             </text>
           ))}
 
