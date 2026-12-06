@@ -122,9 +122,9 @@ const liveRepo = new LiveApiRepository();
 
 /** Bounded recent conversation history sent to the backend. */
 const LIVE_HISTORY_MESSAGES = 8;
-// Three sequential 30s Groq calls plus bounded DB reads can exceed the
-// generic 15s API timeout. Keep the larger timeout scoped to chat only.
-export const LIVE_ASSISTANT_TIMEOUT_MS = 120_000;
+// Three tool rounds can require a fourth 30s Groq call for the final answer,
+// plus bounded DB reads. Keep the larger timeout scoped to chat only.
+export const LIVE_ASSISTANT_TIMEOUT_MS = 150_000;
 
 /**
  * Send the recent conversation to the real backend endpoint

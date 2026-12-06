@@ -1105,7 +1105,8 @@ def _assistant_chart_from_tools(tool_results: list) -> AssistantChart | None:
     if len(used) != 1:
         return None
     name, rows = used[0]
-    rows = list(reversed(rows))  # stored newest-first; charts go oldest-first
+    # Keep the most recent 60 actual observations before reversing to chart order.
+    rows = list(reversed(rows[:60]))  # stored newest-first; charts go oldest-first
 
     def _points(date_key: str, value_key: str) -> list[AssistantChartPoint]:
         return [
@@ -1305,6 +1306,13 @@ def post_assistant_chat(request: ChatRequest, response: Response):
                         "content": json.dumps(_compact_rows(rows)),
                     }
                 )
+        if not answer and payload["messages"][-1]["role"] == "tool":
+            # The last permitted tool step still needs one model response to
+            # turn its results into an answer, without allowing another tool.
+            payload["tool_choice"] = "none"
+            message = _groq_chat_completion(payload)
+            if not getattr(message, "tool_calls", None):
+                answer = message.content or ""
         if not answer:
             answer = (
                 "I could not complete the analysis within the allowed tool "

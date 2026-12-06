@@ -221,6 +221,48 @@ def test_chart_null_when_not_enough_points(monkeypatch):
     assert body["chart"] is None
 
 
+def test_chart_with_long_history_keeps_recent_60_real_points():
+    from datetime import timedelta
+
+    newest = date(2026, 12, 6)
+    rows = [
+        {"index_date": newest - timedelta(days=day), "index_value": day}
+        for day in range(90)
+    ]
+    chart = main._assistant_chart_from_tools([("basket_index_history", rows)])
+
+    assert chart is not None
+    points = chart.series[0].points
+    assert len(points) == 60
+    assert points[0].date == (newest - timedelta(days=59)).isoformat()
+    assert points[0].value == 59
+    assert points[-1].date == newest.isoformat()
+    assert points[-1].value == 0
+
+
+def test_last_tool_step_gets_final_answer_without_more_tools(monkeypatch):
+    _configure_databases(monkeypatch)
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    responses = [
+        _message(tool_calls=[_tool_call("latest_prices", {})])
+        for _ in range(main.ASSISTANT_MAX_TOOL_CALLS)
+    ] + [_message(content="The prices have been loaded.")]
+    choices = []
+
+    def complete(payload):
+        choices.append(payload["tool_choice"])
+        return responses.pop(0)
+
+    monkeypatch.setattr(main, "_groq_chat_completion", complete)
+    monkeypatch.setattr(main, "fetch_all", lambda query, params=None: ([], "primary"))
+
+    response = _chat(_body("Show the latest prices"))
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == "The prices have been loaded."
+    assert choices == ["auto"] * main.ASSISTANT_MAX_TOOL_CALLS + ["none"]
+
+
 def test_data_source_reports_demo_fallback(monkeypatch):
     _configure_databases(monkeypatch)
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
