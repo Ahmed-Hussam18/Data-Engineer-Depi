@@ -22,7 +22,8 @@ import {
 } from "../../domain/calculations";
 import { formatDate, formatEgp, formatValue } from "../../domain/format";
 import { LineChart } from "../components/LineChart";
-import { DataSourceBadge, EmptyState, ErrorState, LoadingState } from "../components/ui";
+import { ModeSwitch } from "../components/ModeSwitch";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui";
 
 const PERIODS = [
   { label: "30D", days: 30 },
@@ -96,7 +97,7 @@ export function CommodityPricesPage() {
           <h1>Commodity Prices</h1>
           <p>Fixed staple basket — latest prices and per-product history.</p>
         </div>
-        <DataSourceBadge source={prices.source} />
+        <ModeSwitch />
       </div>
 
       <section className="card" aria-label="Latest prices">

@@ -1,35 +1,37 @@
 /*
- * Design tokens — the approved visual direction:
- * white / off-white / light grey / light mint green on a soft green-grey
- * page background (#E3EAE5), Inter type, English UI.
+ * Design tokens — the approved visual source of truth is the reference
+ * screenshot (design-reference/overview-reference.png):
+ * soft pale-green page background, white sidebar and cards, deep forest-green
+ * headings, muted green secondary text, light-green active states, amber
+ * accent for the USD/EGP series. Inter type, English UI.
  */
 :root {
   /* surfaces */
-  --bg: #e3eae5;
+  --bg: #ecf1ea;
   --surface: #ffffff;
-  --surface-soft: #f5f9f6;
-  --surface-muted: #eef3ef;
+  --surface-soft: #f6faf6;
+  --surface-muted: #eef3ee;
 
-  /* mint ramp */
-  --mint-100: #bfe3c8;
-  --mint-300: #9ed3aa;
-  --mint-500: #7fc18f;
-  --mint-600: #5aa571;
-  --mint-700: #3f7d55;
+  /* mint ramp (brand greens) */
+  --mint-100: #d9ecdc; /* active pill / light green fills */
+  --mint-300: #a8d4b2;
+  --mint-500: #6fbf8b;
+  --mint-600: #3e8e5a;
+  --mint-700: #1d5233; /* headings, active nav text */
 
   /* ink */
-  --ink-900: #1d2722;
-  --ink-700: #37453d;
-  --ink-500: #5a6b61;
-  --ink-400: #7d8b81;
+  --ink-900: #14261a; /* KPI values, page titles */
+  --ink-700: #24493a;
+  --ink-500: #66806e; /* secondary text */
+  --ink-400: #8fa398; /* tertiary text, footers */
 
   /* lines */
-  --line: #d9e4dc;
-  --line-soft: #e7eee9;
+  --line: #dfe7de;
+  --line-soft: #e9efe8;
 
   /* status */
-  --ok: #3f7d55;
-  --ok-bg: #e2f1e7;
+  --ok: #2e7d4f;
+  --ok-bg: #dff0e3;
   --warn: #946a1f;
   --warn-bg: #f6efd8;
   --err: #a3472f;
@@ -37,10 +39,11 @@
   --info: #47607a;
   --info-bg: #e5ecf3;
 
-  /* data-viz palette (series colors, kept in the green family + neutral accents) */
-  --viz-1: #2e7d5b;
-  --viz-2: #7fc18f;
-  --viz-3: #b98a2f;
+  /* data-viz palette — matches the reference Economic Trends legend:
+   * near-black-green (basket), green (CBE CPI), amber (USD / EGP) */
+  --viz-1: #16351f;
+  --viz-2: #33a05f;
+  --viz-3: #d99e2b;
   --viz-4: #6b7f93;
   --viz-5: #a3472f;
   --viz-6: #5d5a88;
@@ -55,14 +58,14 @@
   --text-xl: clamp(1.15rem, 1rem + 0.8vw, 1.45rem);
   --text-2xl: clamp(1.35rem, 1.1rem + 1.2vw, 1.8rem);
 
-  /* layout */
-  --sidebar-width: 264px;
+  /* layout — reference sidebar ≈ 16% of the viewport width */
+  --sidebar-width: 236px;
   --sidebar-width-compact: 78px;
   --topbar-height: 58px;
   --bottomnav-height: 66px;
   --radius: 12px;
   --radius-sm: 8px;
-  --shadow: 0 1px 2px rgb(29 39 34 / 4%), 0 2px 8px rgb(29 39 34 / 5%);
+  --shadow: 0 1px 2px rgb(20 38 26 / 3%), 0 2px 10px rgb(20 38 26 / 4%);
 
   /* motion */
   --wave-duration: 36s;

@@ -1,10 +1,13 @@
 /**
- * Application shell layout.
+ * Application shell layout — rebuilt to match the approved reference
+ * screenshot (design-reference/overview-reference.png).
  *
- * - Desktop (>1024px): full sidebar (logo, 6 nav items, mode switch,
- *   Cairo illustration) + content area over the animated wave.
- * - Tablet (768–1024px): compact icon-only sidebar.
- * - Mobile (<768px): sticky top bar (logo icon + mode badge) and a bottom
+ * - Desktop (>1024px): white sidebar — logo mark + wordmark, six pill
+ *   navigation items with a light-green active state, the Cairo cityscape
+ *   anchored to the sidebar bottom — and the content area over a soft
+ *   pale-green canvas (subtle header glow, no animated waves).
+ * - Tablet (768–1024px): compact icon-only sidebar, same visual language.
+ * - Mobile (<768px): sticky top bar (logo mark + mode badge) and a bottom
  *   navigation bar with EXACTLY 5 items: Overview, Commodity Prices,
  *   Compare & Analyze, AI Assistant, More. "More" opens a drawer listing
  *   all six pages.
@@ -22,8 +25,6 @@ import {
   SwapIcon,
 } from "../components/Icons";
 import { ModeSwitch } from "../components/ModeSwitch";
-import { WaveBackground } from "../components/WaveBackground";
-import { useDataMode } from "../../application/DataModeContext";
 
 const NAV_ITEMS = [
   { to: "/", label: "Overview", icon: HomeIcon },
@@ -41,21 +42,17 @@ const BOTTOM_NAV_ITEMS = [
   NAV_ITEMS[4], // AI Assistant
 ] as const;
 
-function logoIcon(): string {
-  return `${import.meta.env.BASE_URL}assets/brand/logo-icon.svg`;
-}
-
-function logoFull(): string {
-  return `${import.meta.env.BASE_URL}assets/brand/logo-full.svg`;
+/** Brand assets: crisp logo mark + reference-extracted illustration. */
+function logoMark(): string {
+  return `${import.meta.env.BASE_URL}assets/brand/logo-mark.svg`;
 }
 
 function cairoIllustration(): string {
-  return `${import.meta.env.BASE_URL}assets/brand/cairo-illustration.svg`;
+  return `${import.meta.env.BASE_URL}assets/brand/cairo-illustration.png`;
 }
 
 export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { mode } = useDataMode();
   const location = useLocation();
 
   // close the drawer on navigation
@@ -71,29 +68,28 @@ export function AppLayout() {
     };
   }, [drawerOpen]);
 
-  const activeBadge =
-    mode === "demo" ? (
-      <span className="badge badge--demo">Demo Mode</span>
-    ) : (
-      <span className="badge badge--live">Live Mode</span>
-    );
-
   return (
     <div className="app-shell">
-      <WaveBackground />
+      {/* soft pale-green canvas (subtle header glow, no animated waves) */}
+      <div className="page-canvas" aria-hidden="true" />
 
       {/* ---------------- desktop / tablet sidebar ---------------- */}
       <aside className="sidebar">
         <div className="sidebar__logo">
-          <img src={logoIcon()} alt="" width="38" height="38" />
+          <img src={logoMark()} alt="" width="38" height="38" />
         </div>
-        <div className="sidebar__full-logo">
+        <div className="sidebar__brand">
           <img
-            src={logoFull()}
-            alt="Egypt Economic Intelligence"
-            width="220"
-            height="56"
+            src={logoMark()}
+            alt=""
+            className="sidebar__brand-mark"
+            width="34"
+            height="34"
           />
+          <span className="sidebar__brand-name">
+            Egypt Economic
+            <small>Intelligence</small>
+          </span>
         </div>
         <nav className="sidebar__nav" aria-label="Main navigation">
           {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
@@ -106,30 +102,26 @@ export function AppLayout() {
               }
               title={label}
             >
-              <Icon />
+              <Icon size={18} strokeWidth={2} />
               <span className="sidebar__label">{label}</span>
             </NavLink>
           ))}
         </nav>
         <div className="sidebar__spacer" />
-        <div className="sidebar__mode">
-          <ModeSwitch />
-        </div>
-        <div className="sidebar__illustration">
-          <img
-            src={cairoIllustration()}
-            alt="Illustration of Cairo Tower and the pyramids"
-            width="220"
-            height="120"
-          />
-        </div>
+        <img
+          className="sidebar__illustration"
+          src={cairoIllustration()}
+          alt="Illustration of Cairo Tower, the pyramids and the Cairo skyline"
+        />
       </aside>
 
       {/* ---------------- mobile top bar ---------------- */}
       <header className="topbar">
-        <img src={logoIcon()} alt="" width="30" height="30" />
+        <img src={logoMark()} alt="" className="topbar__logo" width="30" height="30" />
         <span className="topbar__title">Egypt Economic Intelligence</span>
-        <span className="topbar__mode">{activeBadge}</span>
+        <span className="topbar__mode">
+          <ModeSwitch />
+        </span>
       </header>
 
       {/* ---------------- content ---------------- */}
@@ -197,13 +189,15 @@ export function AppLayout() {
                       `drawer__link ${isActive ? "is-active" : ""}`
                     }
                   >
-                    <Icon />
+                    <Icon size={18} strokeWidth={2} />
                     {label}
                   </NavLink>
                 </li>
               ))}
             </ul>
-            <ModeSwitch />
+            <div className="drawer__mode">
+              <ModeSwitch />
+            </div>
           </div>
         </>
       )}

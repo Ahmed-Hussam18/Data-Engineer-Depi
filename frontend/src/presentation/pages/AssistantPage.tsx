@@ -18,6 +18,7 @@ import {
 import { useDataMode } from "../../application/DataModeContext";
 import type { ChatMessage } from "../../domain/models";
 import { SendIcon, SparkleIcon } from "../components/Icons";
+import { ModeSwitch } from "../components/ModeSwitch";
 
 let messageId = 0;
 function nextId(): string {
@@ -80,9 +81,7 @@ export function AssistantPage() {
           <h1>AI Assistant</h1>
           <p>Ask about basket trends, FX, gold and inflation.</p>
         </div>
-        <span className={`badge ${mode === "demo" ? "badge--demo" : "badge--live"}`}>
-          {mode === "demo" ? "Demo scenarios" : "Live — endpoint pending"}
-        </span>
+        <ModeSwitch />
       </div>
 
       {mode === "demo" ? (

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Egypt Economic Intelligence logo">
+  <!-- light tile, matching the reference logo tile -->
+  <rect width="64" height="64" rx="14" fill="#fbfdfb"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#e2e9e2" stroke-width="1.5"/>
+  <!-- dark-green mountain, two facets like the reference mark -->
+  <path d="M12 48 L33 15 L54 48 Z" fill="#1d5233"/>
+  <path d="M33 15 L54 48 L41 48 Z" fill="#2e6b45"/>
+  <!-- light zigzag trend line crossing the mountain upward -->
+  <path d="M8 45 L21 35 L28 41 L40 23 L48 27" fill="none" stroke="#a5d9b5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="49" cy="27.2" r="2.6" fill="#a5d9b5"/>
+</svg>
