@@ -205,6 +205,12 @@
   gap: 3px;
 }
 
+/* compact icon-based variant (top-right header area, reference position) */
+.mode-switch--compact {
+  padding: 2px;
+  gap: 2px;
+}
+
 .mode-switch__option {
   min-height: 36px;
   min-width: 44px;
@@ -215,7 +221,25 @@
   color: var(--ink-500);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.mode-switch__option:hover {
+  color: var(--mint-700);
+}
+
+.mode-switch--compact .mode-switch__option {
+  min-height: 28px;
+  min-width: 34px;
+  padding: 0 0.45rem;
+}
+
+.mode-switch--compact .mode-switch__option.is-active {
+  background: var(--mint-100);
+  color: var(--mint-700);
+  box-shadow: none;
 }
 
 .mode-switch__option.is-active {

@@ -139,3 +139,23 @@ export function SendIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Lucide "activity" — pulse line, used for the Live data-mode option. */
+export function ActivityIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+    </Icon>
+  );
+}
+
+/** Lucide "flask-conical" — beaker, used for the Demo data-mode option. */
+export function FlaskIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 2v7.5L4.7 18.6a2 2 0 0 0 1.7 3h11.2a2 2 0 0 0 1.7-3L14 9.5V2" />
+      <path d="M8.5 2h7" />
+      <path d="M7 16h10" />
+    </Icon>
+  );
+}

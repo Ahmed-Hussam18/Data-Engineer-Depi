@@ -35,7 +35,9 @@ const check = (name, ok, detail = "") => {
   const errorShown = await page.locator(".state-block--error").count();
   check("live mode (backend down): error state shown", errorShown >= 1, `got ${errorShown}`);
 
-  const modeSwitch = await page.locator('.mode-switch__option:has-text("Live")');
+  // the compact switch lives in the page header (desktop); the hidden mobile
+  // topbar also carries one, so scope to the visible header instance
+  const modeSwitch = await page.locator('.page-header .mode-switch__option:has-text("Live")');
   const liveStillSelected = await modeSwitch.getAttribute("aria-checked");
   check("live mode preserved (no auto-switch to demo)", liveStillSelected === "true");
 
@@ -43,7 +45,7 @@ const check = (name, ok, detail = "") => {
   check("no demo banner in live mode", demoBanner === 0);
 
   // switch to Demo via the centralized switch works and persists
-  await page.click('.mode-switch__option:has-text("Demo")');
+  await page.click('.page-header .mode-switch__option:has-text("Demo")');
   await page.waitForSelector(".kpi");
   const kpis = await page.locator(".kpi").count();
   check("switching to Demo via mode switch renders data", kpis >= 4, `got ${kpis}`);

@@ -2,34 +2,6 @@
  * Small shared presentation components: badges, KPI card, state blocks.
  */
 import type { ReactNode } from "react";
-import type { DataSourceLabel } from "../../domain/models";
-
-/** Live / Demo / backend-fallback / unknown indicator badge. */
-export function DataSourceBadge({ source }: { source: DataSourceLabel | null }) {
-  if (source === null) return null;
-  if (source === "demo") {
-    return <span className="badge badge--demo">Demo data</span>;
-  }
-  if (source === "demo_fallback") {
-    return (
-      <span className="badge badge--warn" title="Served from the backend's demo fallback database">
-        Backend demo fallback
-      </span>
-    );
-  }
-  if (source === "unknown") {
-    return (
-      <span className="badge badge--muted" title="The backend did not report which database served this response">
-        Unknown source
-      </span>
-    );
-  }
-  return (
-    <span className="badge badge--live" title="Served from the primary backend database">
-      Live data
-    </span>
-  );
-}
 
 interface KpiCardProps {
   label: string;

@@ -1,13 +1,13 @@
-﻿/*
+/*
  * App layout â€” rebuilt to match the approved reference screenshot
  * (design-reference/overview-reference.png):
  * - Desktop: white sidebar (logo mark + wordmark, pill navigation with a
  *   light-green active state, Cairo cityscape anchored to the bottom) and a
  *   content area on a soft pale-green canvas with a subtle header glow.
- * - Tablet (768â€“1024px): compact icon-only sidebar, same visual language.
+ * - Tablet (768—1024px): compact icon-only sidebar, same visual language.
  * - Mobile (<768px): sticky top bar + bottom navigation (exactly 5 items)
  *   and a "More" drawer listing all six pages.
- * Breakpoints: mobile < 768px, tablet 768â€“1024px, desktop > 1024px.
+ * Breakpoints: mobile < 768px, tablet 768—1024px, desktop > 1024px.
  */
 
 /* ---------- shell (mobile-first) ---------- */
@@ -42,9 +42,9 @@
   position: relative;
   z-index: 1; /* above the canvas */
   width: 100%;
-  max-width: 1220px;
-  margin: 0 auto;
-  padding: clamp(1rem, 2.5vw, 2rem);
+  /* full available width: the dashboard starts shortly after the sidebar
+     (reference layout), no max-width centering that leaves a large gap */
+  padding: clamp(1rem, 2vw, 1.75rem) clamp(1.1rem, 2.5vw, 2.25rem);
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
@@ -67,6 +67,14 @@
   color: var(--ink-500);
   font-size: var(--text-sm);
   margin-top: 0.2rem;
+}
+
+/* mobile: the sticky topbar carries the mode switch — the page-header
+ * instance would only duplicate it */
+@media (max-width: 767px) {
+  .page-header .mode-switch {
+    display: none;
+  }
 }
 
 /* ---------- sidebar (hidden on mobile, compact on tablet) ---------- */
@@ -244,7 +252,9 @@
   color: var(--mint-700);
 }
 
-.drawer .mode-switch {
+.drawer__mode {
+  display: flex;
+  justify-content: center;
   margin-top: 0.75rem;
 }
 
@@ -343,19 +353,6 @@
     flex: 1;
   }
 
-  .sidebar__mode {
-    display: flex;
-    justify-content: center;
-    padding-bottom: 0.75rem;
-  }
-
-  /* compact horizontal switch (smaller than the default) */
-  .sidebar__mode .mode-switch__option {
-    min-height: 32px;
-    min-width: 0;
-    padding: 0 0.65rem;
-    font-size: var(--text-xs);
-  }
   .sidebar__illustration {
     display: block;
     width: 100%;
@@ -366,7 +363,8 @@
 }
 
 /* ---------- desktop (full sidebar) ---------- */
-@media (min-width: 1025px) {  .sidebar {
+@media (min-width: 1025px) {
+  .sidebar {
     width: var(--sidebar-width);
     flex: 0 0 var(--sidebar-width);
     /* white panel inset from the window edges, like the reference */
@@ -430,34 +428,15 @@
     text-overflow: ellipsis;
   }
 
-  .sidebar__mode {
-    padding: 0 0.35rem 0.8rem;
-  }
-
-  .sidebar__mode .mode-switch {
-    width: 100%;
-  }
-
-  .sidebar__mode .mode-switch__option {
-    flex: 1;
-  }
-
+  /* bottom illustration: anchored to the sidebar bottom, full width,
+   * artwork scaled up without distortion (never crops the Cairo Tower) */
   .sidebar__illustration {
     width: calc(100% + 1.3rem); /* full-bleed to the sidebar edges */
-    margin: 0 -0.65rem;
+    max-height: 320px;
+    object-fit: contain;
+    object-position: left bottom;
+    margin: 0 -0.65rem; /* extend to the side edges */
+    margin-top: 0.75rem;
     border-radius: 0;
-  }
-}
-
-/* tablet: the compact sidebar fits a vertical stacked switch */
-@media (min-width: 768px) and (max-width: 1024px) {
-  .sidebar__mode .mode-switch {
-    flex-direction: column;
-    width: 100%;
-    align-items: stretch;
-  }
-
-  .sidebar__mode .mode-switch__option {
-    width: 100%;
   }
 }

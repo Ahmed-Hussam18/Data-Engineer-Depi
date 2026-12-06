@@ -25,7 +25,6 @@ import {
   SwapIcon,
 } from "../components/Icons";
 import { ModeSwitch } from "../components/ModeSwitch";
-import { useDataMode } from "../../application/DataModeContext";
 
 const NAV_ITEMS = [
   { to: "/", label: "Overview", icon: HomeIcon },
@@ -43,9 +42,9 @@ const BOTTOM_NAV_ITEMS = [
   NAV_ITEMS[4], // AI Assistant
 ] as const;
 
-/** Brand assets extracted from the approved reference screenshot. */
+/** Brand assets: crisp logo mark + reference-extracted illustration. */
 function logoMark(): string {
-  return `${import.meta.env.BASE_URL}assets/brand/logo-mark.png`;
+  return `${import.meta.env.BASE_URL}assets/brand/logo-mark.svg`;
 }
 
 function cairoIllustration(): string {
@@ -54,7 +53,6 @@ function cairoIllustration(): string {
 
 export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { mode } = useDataMode();
   const location = useLocation();
 
   // close the drawer on navigation
@@ -69,13 +67,6 @@ export function AppLayout() {
       document.body.style.overflow = "";
     };
   }, [drawerOpen]);
-
-  const activeBadge =
-    mode === "demo" ? (
-      <span className="badge badge--demo">Demo Mode</span>
-    ) : (
-      <span className="badge badge--live">Live Mode</span>
-    );
 
   return (
     <div className="app-shell">
@@ -111,15 +102,12 @@ export function AppLayout() {
               }
               title={label}
             >
-              <Icon />
+              <Icon size={18} strokeWidth={2} />
               <span className="sidebar__label">{label}</span>
             </NavLink>
           ))}
         </nav>
         <div className="sidebar__spacer" />
-        <div className="sidebar__mode">
-          <ModeSwitch />
-        </div>
         <img
           className="sidebar__illustration"
           src={cairoIllustration()}
@@ -131,7 +119,9 @@ export function AppLayout() {
       <header className="topbar">
         <img src={logoMark()} alt="" className="topbar__logo" width="30" height="30" />
         <span className="topbar__title">Egypt Economic Intelligence</span>
-        <span className="topbar__mode">{activeBadge}</span>
+        <span className="topbar__mode">
+          <ModeSwitch />
+        </span>
       </header>
 
       {/* ---------------- content ---------------- */}
@@ -199,13 +189,15 @@ export function AppLayout() {
                       `drawer__link ${isActive ? "is-active" : ""}`
                     }
                   >
-                    <Icon />
+                    <Icon size={18} strokeWidth={2} />
                     {label}
                   </NavLink>
                 </li>
               ))}
             </ul>
-            <ModeSwitch />
+            <div className="drawer__mode">
+              <ModeSwitch />
+            </div>
           </div>
         </>
       )}

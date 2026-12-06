@@ -17,7 +17,8 @@ import {
 import { useFxGoldDaily, useIndicators, useLatestPrices } from "../../application/usePlatformData";
 import { formatDate } from "../../domain/format";
 import { LineChart } from "../components/LineChart";
-import { DataSourceBadge, ErrorState, LoadingState } from "../components/ui";
+import { ModeSwitch } from "../components/ModeSwitch";
+import { ErrorState, LoadingState } from "../components/ui";
 
 const PERIODS = [
   { label: "1M", days: 30 },
@@ -129,7 +130,7 @@ export function ComparePage() {
             Normalization sets each series to base = 100 at its first value.
           </p>
         </div>
-        <DataSourceBadge source={comparison.source} />
+        <ModeSwitch />
       </div>
 
       {mode === "demo" && (

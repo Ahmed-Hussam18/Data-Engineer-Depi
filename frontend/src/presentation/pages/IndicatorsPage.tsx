@@ -14,7 +14,8 @@ import { decimalToNumber, sliceLastDays } from "../../domain/calculations";
 import { formatDate, formatPct } from "../../domain/format";
 import { BarChart } from "../components/BarChart";
 import { LineChart } from "../components/LineChart";
-import { DataSourceBadge, ErrorState, LoadingState } from "../components/ui";
+import { ModeSwitch } from "../components/ModeSwitch";
+import { ErrorState, LoadingState } from "../components/ui";
 
 const MONTH_PERIODS = [
   { label: "1Y", months: 12 },
@@ -67,7 +68,7 @@ export function IndicatorsPage() {
           <h1>Economic Indicators</h1>
           <p>Consumer price index and inflation series for Egypt.</p>
         </div>
-        <DataSourceBadge source={indicators.source} />
+        <ModeSwitch />
       </div>
 
       <div className="page-header" style={{ justifyContent: "flex-start" }}>

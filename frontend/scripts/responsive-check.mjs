@@ -97,8 +97,8 @@ for (const width of WIDTHS) {
       check(`${label} overview KPIs rendered`, kpis >= 4, `got ${kpis}`);
       const pipelineRows = await page.locator(".data-table tbody tr").count();
       check(`${label} pipeline table rows`, pipelineRows >= 4, `got ${pipelineRows}`);
-      const demoBadge = await page.locator(".badge--demo").count();
-      check(`${label} demo indicator visible`, demoBadge >= 1, `got ${demoBadge}`);
+      const demoBanner = await page.locator(".mode-banner").count();
+      check(`${label} demo indicator visible`, demoBanner >= 1, `got ${demoBanner}`);
     }
     if (route === "/prices") {
       const rows = await page.locator(".data-table tbody tr").count();

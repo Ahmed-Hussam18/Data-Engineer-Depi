@@ -32,8 +32,9 @@ import {
   formatValue,
 } from "../../domain/format";
 import { LineChart } from "../components/LineChart";
+import { ModeSwitch } from "../components/ModeSwitch";
 import { runStateBadgeClass, RUN_STATE_DESCRIPTIONS } from "../components/runStateBadge";
-import { DataSourceBadge, ErrorState, KpiCard, LoadingState } from "../components/ui";
+import { ErrorState, KpiCard, LoadingState } from "../components/ui";
 import { useDataMode } from "../../application/DataModeContext";
 
 /** Latest observation of an FX/gold series by rate_date (robust to row order). */
@@ -220,7 +221,7 @@ export function OverviewPage() {
           <h1>Overview</h1>
           <p>Key economic indicators and market insights for Egypt</p>
         </div>
-        <DataSourceBadge source={basket.source ?? fxGold.source} />
+        <ModeSwitch />
       </header>
 
       {mode === "demo" && (
