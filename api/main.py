@@ -1182,7 +1182,7 @@ def _assistant_chart_from_tools(tool_results: list) -> AssistantChart | None:
             for value in (first.get("country"), first.get("unit"))
             if value
         ]
-        label = f"{indicator} ({", ".join(context)})" if context else indicator
+        label = "{} ({})".format(indicator, ", ".join(context)) if context else indicator
         chart = AssistantChart(
             type="line",
             title=f"{label} series",
