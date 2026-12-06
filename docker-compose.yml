@@ -199,6 +199,12 @@ services:
       DEMO_DB_USER: reader
       DEMO_DB_PASSWORD: ${READER_PASSWORD}
       DB_CONNECT_TIMEOUT_SECONDS: 3
+      # AI assistant (Groq). The key lives in .env only and is never sent to
+      # the frontend. An empty GROQ_API_KEY keeps the whole API working -
+      # only POST /assistant/chat then reports that it is not configured.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      GROQ_TIMEOUT_SECONDS: ${GROQ_TIMEOUT_SECONDS:-30}
     depends_on:
       postgres:
         condition: service_healthy

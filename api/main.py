@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import re
@@ -9,8 +10,14 @@ from typing import Literal
 import psycopg2
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from groq import (
+    APIConnectionError,
+    APITimeoutError,
+    GroqError,
+    RateLimitError,
+)
 from psycopg2.extras import RealDictCursor
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +63,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins(),
     allow_credentials=False,
-    allow_methods=["GET", "OPTIONS"],
-    allow_headers=["X-Data-Source"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["X-Data-Source", "Content-Type"],
     expose_headers=["X-Data-Source"],
 )
 
@@ -722,3 +729,599 @@ def get_fx_gold_history(
     rows, source = fetch_all(query, tuple(params) if params else None)
     response.headers["X-Data-Source"] = source
     return rows
+
+# --------------------------------------------------------------------------
+# AI Assistant — POST /assistant/chat (Groq tool-calling, serving-views only)
+# --------------------------------------------------------------------------
+
+GROQ_MODEL_ENV = "GROQ_MODEL"
+GROQ_MODEL_DEFAULT = "openai/gpt-oss-120b"
+GROQ_TIMEOUT_SECONDS = float(os.getenv("GROQ_TIMEOUT_SECONDS", "30"))
+ASSISTANT_MAX_MESSAGES = 12
+ASSISTANT_MAX_MESSAGE_CHARS = 2000
+ASSISTANT_MAX_TOTAL_CHARS = 8000
+ASSISTANT_MAX_TOOL_CALLS = 3
+ASSISTANT_MAX_ROWS = 90
+ASSISTANT_TOOL_ROW_LIMIT = 30
+
+ASSISTANT_SYSTEM_PROMPT = (
+    "You are the AI assistant of the Egypt Economic Intelligence Platform. "
+    "You answer questions about Egyptian staple food prices, the food basket "
+    "index, USD/EGP, gold rates and inflation (CBE CPI and World Bank). "
+    "Rules:\n"
+    "1. Answer ONLY from the tool results (real platform data). Never invent "
+    "or estimate numbers.\n"
+    "2. Reply in the same language the user used (Arabic or English).\n"
+    "3. Be concise and clear; explain what the numbers mean; keep facts and "
+    "your interpretation clearly separate.\n"
+    "4. Name the serving view(s) that provided the data.\n"
+    "5. If data is missing, null or incomplete, say so explicitly - never "
+    "fabricate values.\n"
+    "6. Never claim correlation proves causation; short windows are "
+    "indicative only.\n"
+    "7. Politely refuse anything outside these Egyptian economic topics."
+)
+
+# Fixed, parameterized SQL only - the model can never write SQL. Every query
+# reads the `serving` schema through the existing read-only fetch_all() path
+# (primary-first with availability-only demo fallback).
+ASSISTANT_TOOL_VIEWS = {
+    "latest_prices": "serving.v_latest_prices",
+    "product_price_history": "serving.v_product_history",
+    "basket_index_history": "serving.v_basket_index",
+    "fx_gold_history": "serving.v_fx_gold_daily",
+    "indicator_series": "serving.v_indicator_series",
+    "fx_gold_vs_basket_summary": "serving.v_fx_gold_vs_index",
+}
+
+ASSISTANT_TOOL_SCHEMAS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "latest_prices",
+            "description": (
+                "Latest price for every product in the 15-product food "
+                "basket (EGP, package price and per-unit price)."
+            ),
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "product_price_history",
+            "description": (
+                "Daily price history (EGP, newest first) for one basket "
+                "product id, e.g. 4613 or 25799. Get valid ids from "
+                "latest_prices first."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "product_id": {
+                        "type": "string",
+                        "description": "Basket product id (digits/letters)",
+                    }
+                },
+                "required": ["product_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "basket_index_history",
+            "description": (
+                "Food basket price index history (base = 100 on the first "
+                "day all 15 products had a price). Newest first."
+            ),
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "fx_gold_history",
+            "description": (
+                "Daily EGP rate history (newest first) for one currency "
+                "(USD, EUR, GBP, SAR) or one gold karat (XAU, karat "
+                "18/21/24)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "USD, EUR, GBP, SAR or XAU",
+                    },
+                    "kind": {"type": "string", "enum": ["currency", "gold"]},
+                    "karat": {
+                        "type": "integer",
+                        "description": "Required when kind=gold: 18, 21 or 24",
+                    },
+                },
+                "required": ["code", "kind"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "indicator_series",
+            "description": (
+                "Economic indicator observations: CPI_URBAN_INDEX (monthly "
+                "index), CPI_URBAN_YOY (monthly year-over-year %) or "
+                "FP.CPI.TOTL.ZG (World Bank annual %)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "indicator_code": {
+                        "type": "string",
+                        "enum": [
+                            "CPI_URBAN_INDEX",
+                            "CPI_URBAN_YOY",
+                            "FP.CPI.TOTL.ZG",
+                        ],
+                    }
+                },
+                "required": ["indicator_code"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "fx_gold_vs_basket_summary",
+            "description": (
+                "Basket index next to USD/EGP and 21k gold (EGP/gram) for "
+                "the same dates, newest first."
+            ),
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+]
+
+
+class AssistantNotConfiguredError(Exception):
+    """GROQ_API_KEY is missing - chat cannot work, the rest of the API can."""
+
+
+def _groq_api_key() -> str:
+    return os.getenv("GROQ_API_KEY", "").strip()
+
+
+def _groq_model() -> str:
+    model = os.getenv(GROQ_MODEL_ENV, "").strip()
+    return model or GROQ_MODEL_DEFAULT
+
+
+def _groq_chat_completion(payload: dict):
+    """Run one Groq chat completion. Isolated so tests can patch it.
+
+    Returns the assistant MESSAGE (content + optional tool_calls) — the same
+    shape the endpoint consumes.
+    """
+    from groq import Groq
+
+    client = Groq(api_key=_groq_api_key(), timeout=GROQ_TIMEOUT_SECONDS)
+    completion = client.chat.completions.create(**payload)
+    return completion.choices[0].message
+
+
+def _tool_latest_prices(_args: dict):
+    return (
+        "SELECT product_id, product_name, category, unit, price, unit_price, "
+        "price_date FROM serving.v_latest_prices ORDER BY price LIMIT 40"
+    ), ()
+
+
+def _tool_product_price_history(args: dict):
+    product_id = str(args.get("product_id", ""))
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", product_id) is None:
+        raise ValueError("invalid product_id")
+    return (
+        "SELECT price_date, price, unit_price, pct_change "
+        "FROM serving.v_product_history WHERE product_id = %s "
+        "ORDER BY price_date DESC LIMIT " + str(ASSISTANT_MAX_ROWS),
+        (product_id,),
+    )
+
+
+def _tool_basket_index_history(_args: dict):
+    return (
+        "SELECT index_date, index_value, products_count, products_missing "
+        "FROM serving.v_basket_index ORDER BY index_date DESC LIMIT 120"
+    ), ()
+
+
+def _tool_fx_gold_history(args: dict):
+    code = str(args.get("code", "")).upper()
+    kind = str(args.get("kind", ""))
+    if code not in ("USD", "EUR", "GBP", "SAR", "XAU"):
+        raise ValueError("unknown code")
+    if kind not in ("currency", "gold"):
+        raise ValueError("unknown kind")
+    query = (
+        "SELECT rate_date, code, kind, karat, rate, pct_change "
+        "FROM serving.v_fx_gold_daily WHERE code = %s AND kind = %s"
+    )
+    params: list = [code, kind]
+    if kind == "gold":
+        karat = int(args.get("karat", 24))
+        if karat not in (18, 21, 24):
+            raise ValueError("karat must be 18, 21 or 24")
+        query += " AND karat = %s"
+        params.append(karat)
+    query += " ORDER BY rate_date DESC LIMIT " + str(ASSISTANT_MAX_ROWS)
+    return query, tuple(params)
+
+
+def _tool_indicator_series(args: dict):
+    code = str(args.get("indicator_code", ""))
+    if code not in ("CPI_URBAN_INDEX", "CPI_URBAN_YOY", "FP.CPI.TOTL.ZG"):
+        raise ValueError("unknown indicator_code")
+    return (
+        (
+            "SELECT period_date, value FROM serving.v_indicator_series "
+            "WHERE indicator_code = %s "
+            "ORDER BY period_date DESC LIMIT 120"
+        ),
+        (code,),
+    )
+
+
+def _tool_fx_gold_vs_basket_summary(_args: dict):
+    return (
+        "SELECT index_date, index_value, usd_egp, gold21_egp_per_gram "
+        "FROM serving.v_fx_gold_vs_index ORDER BY index_date DESC LIMIT 60"
+    ), ()
+
+
+ASSISTANT_TOOL_BUILDERS = {
+    "latest_prices": _tool_latest_prices,
+    "product_price_history": _tool_product_price_history,
+    "basket_index_history": _tool_basket_index_history,
+    "fx_gold_history": _tool_fx_gold_history,
+    "indicator_series": _tool_indicator_series,
+    "fx_gold_vs_basket_summary": _tool_fx_gold_vs_basket_summary,
+}
+
+
+def _execute_assistant_tool(name: str, arguments: dict):
+    """Run one allowlisted read-only tool through fetch_all()."""
+    builder = ASSISTANT_TOOL_BUILDERS.get(name)
+    if builder is None:
+        raise KeyError(f"unknown assistant tool '{name}'")
+    query, params = builder(arguments)
+    rows, source = fetch_all(query, params)
+    return rows, source
+
+
+def _compact_rows(rows: list, limit: int = ASSISTANT_TOOL_ROW_LIMIT) -> list:
+    """JSON-safe rows for the model: ISO dates, floats, bounded size."""
+    compact = []
+    for row in rows[:limit]:
+        item = {}
+        for key, value in dict(row).items():
+            if isinstance(value, (date, datetime)):
+                item[key] = value.isoformat()
+            elif isinstance(value, Decimal):
+                item[key] = float(value)
+            else:
+                item[key] = value
+        compact.append(item)
+    return compact
+
+
+class ChatMessageIn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessageIn]
+
+
+class AssistantChartPoint(BaseModel):
+    date: str
+    value: float | None = None
+
+
+class AssistantChartSeries(BaseModel):
+    label: str
+    points: list[AssistantChartPoint]
+
+
+class AssistantChart(BaseModel):
+    type: Literal["line", "bar"]
+    title: str
+    series: list[AssistantChartSeries]
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    chart: AssistantChart | None = None
+    sources: list[str] = []
+    data_source: str = "unknown"
+
+
+def _validate_chat_payload(payload: ChatRequest) -> list[dict]:
+    """Extra content rules beyond the Pydantic field types."""
+    messages = [m.model_dump() for m in payload.messages]
+    if not 1 <= len(messages) <= ASSISTANT_MAX_MESSAGES:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "messages must contain between 1 and "
+                f"{ASSISTANT_MAX_MESSAGES} entries"
+            ),
+        )
+    for message in messages:
+        content = message["content"].strip()
+        if not content:
+            raise HTTPException(
+                status_code=422, detail="messages must not contain empty text"
+            )
+        if len(content) > ASSISTANT_MAX_MESSAGE_CHARS:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "each message is limited to "
+                    f"{ASSISTANT_MAX_MESSAGE_CHARS} characters"
+                ),
+            )
+    if sum(len(m["content"]) for m in messages) > ASSISTANT_MAX_TOTAL_CHARS:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "total conversation is limited to "
+                f"{ASSISTANT_MAX_TOTAL_CHARS} characters"
+            ),
+        )
+    if messages[-1]["role"] != "user":
+        raise HTTPException(
+            status_code=422,
+            detail="the last message must come from the user",
+        )
+    return messages
+
+
+def _assistant_chart_from_tools(tool_results: list) -> AssistantChart | None:
+    """Build a chart ONLY from actual tool rows; invalid shapes -> None."""
+    time_series_tools = {
+        "product_price_history",
+        "basket_index_history",
+        "fx_gold_history",
+        "indicator_series",
+        "fx_gold_vs_basket_summary",
+    }
+    used = [(n, r) for (n, r) in tool_results if n in time_series_tools]
+    if len(used) != 1:
+        return None
+    name, rows = used[0]
+    rows = list(reversed(rows))  # stored newest-first; charts go oldest-first
+
+    def _points(date_key: str, value_key: str) -> list[AssistantChartPoint]:
+        return [
+            AssistantChartPoint(
+                date=row[date_key].isoformat()
+                if isinstance(row[date_key], (date, datetime))
+                else str(row[date_key]),
+                value=float(row[value_key]) if row[value_key] is not None else None,
+            )
+            for row in rows
+        ]
+
+    chart: AssistantChart | None = None
+    if name == "fx_gold_vs_basket_summary":
+        chart = AssistantChart(
+            type="line",
+            title="Basket index vs USD/EGP vs Gold 21k (EGP)",
+            series=[
+                AssistantChartSeries(
+                    label="Basket index", points=_points("index_date", "index_value")
+                ),
+                AssistantChartSeries(
+                    label="USD / EGP", points=_points("index_date", "usd_egp")
+                ),
+                AssistantChartSeries(
+                    label="Gold 21k (EGP/g)",
+                    points=_points("index_date", "gold21_egp_per_gram"),
+                ),
+            ],
+        )
+    elif name == "basket_index_history":
+        chart = AssistantChart(
+            type="line",
+            title="Food basket index (base = 100)",
+            series=[
+                AssistantChartSeries(
+                    label="Basket index", points=_points("index_date", "index_value")
+                )
+            ],
+        )
+    elif name == "product_price_history":
+        first = dict(rows[0]) if rows else {}
+        product = str(first.get("product_name") or first.get("product_id") or "product")
+        chart = AssistantChart(
+            type="line",
+            title=f"{product} - price history (EGP)",
+            series=[
+                AssistantChartSeries(
+                    label=f"{product} (EGP)", points=_points("price_date", "price")
+                )
+            ],
+        )
+    elif name == "fx_gold_history":
+        first = dict(rows[0]) if rows else {}
+        code = str(first.get("code", ""))
+        if first.get("kind") == "gold":
+            label = f"Gold {first.get('karat')}k (EGP/g)"
+        else:
+            label = f"{code} / EGP"
+        chart = AssistantChart(
+            type="line",
+            title=f"{label} - daily rate",
+            series=[AssistantChartSeries(label=label, points=_points("rate_date", "rate"))],
+        )
+    elif name == "indicator_series":
+        code = str(dict(rows[0]).get("indicator_code", "indicator")) if rows else "indicator"
+        chart = AssistantChart(
+            type="line",
+            title=f"{code} series",
+            series=[AssistantChartSeries(label=code, points=_points("period_date", "value"))],
+        )
+
+    if chart is None:
+        return None
+    # chart validation: sane sizes; single-series charts are valid
+    try:
+        if not (1 <= len(chart.series) <= 3):
+            return None
+        for series in chart.series:
+            if not (2 <= len(series.points) <= 60):
+                return None
+            for point in series.points:
+                date.fromisoformat(point.date)
+                if point.value is not None and not (
+                    -1e12 <= point.value <= 1e12
+                ):
+                    return None
+        return chart
+    except (ValueError, TypeError):
+        return None
+
+
+@app.post("/assistant/chat", response_model=ChatResponse)
+def post_assistant_chat(request: ChatRequest, response: Response):
+    """Real AI assistant grounded in the platform's own serving views.
+
+    The model may call a small allowlisted set of read-only tools (fixed
+    parameterized SQL over `serving` views through the existing
+    primary/demo-fallback fetch_all() path). The model can never write SQL,
+    and user text is never interpolated into queries. Groq failures surface
+    as safe HTTP errors - never as fabricated answers.
+    """
+    if not _groq_api_key():
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AI assistant is not configured: the GROQ_API_KEY environment "
+                "variable is missing. Set it in .env and restart the API."
+            ),
+        )
+    messages = _validate_chat_payload(request)
+
+    payload = {
+        "model": _groq_model(),
+        "messages": [
+            {"role": "system", "content": ASSISTANT_SYSTEM_PROMPT}
+        ]
+        + [
+            {"role": message["role"], "content": message["content"]}
+            for message in messages
+        ],
+        "tools": ASSISTANT_TOOL_SCHEMAS,
+        "tool_choice": "auto",
+        "temperature": 0.2,
+        "max_tokens": 1024,
+    }
+
+    tool_results: list = []
+    sources: list[str] = []
+    data_source = "unknown"
+    answer = ""
+    try:
+        for _ in range(ASSISTANT_MAX_TOOL_CALLS):
+            message = _groq_chat_completion(payload)
+            tool_calls = getattr(message, "tool_calls", None)
+            if not tool_calls:
+                answer = message.content or ""
+                break
+            payload["messages"].append(
+                {
+                    "role": "assistant",
+                    "content": message.content or "",
+                    "tool_calls": [
+                        {
+                            "id": call.id,
+                            "type": "function",
+                            "function": {
+                                "name": call.function.name,
+                                "arguments": call.function.arguments,
+                            },
+                        }
+                        for call in tool_calls
+                    ],
+                }
+            )
+            for call in tool_calls:
+                name = call.function.name
+                try:
+                    arguments = json.loads(call.function.arguments or "{}")
+                    if not isinstance(arguments, dict):
+                        raise TypeError("tool arguments must be an object")
+                    rows, source = _execute_assistant_tool(name, arguments)
+                except (KeyError, ValueError, TypeError) as tool_error:
+                    tool_results.append((name, []))
+                    payload["messages"].append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call.id,
+                            "content": json.dumps(
+                                {"error": f"tool {name} rejected: {tool_error}"}
+                            ),
+                        }
+                    )
+                    continue
+                tool_results.append((name, rows))
+                sources.append(ASSISTANT_TOOL_VIEWS[name])
+                data_source = source
+                payload["messages"].append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call.id,
+                        "content": json.dumps(_compact_rows(rows)),
+                    }
+                )
+        if not answer:
+            answer = (
+                "I could not complete the analysis within the allowed tool "
+                "steps. Please rephrase the question."
+            )
+    except RateLimitError:
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "AI provider rate limit reached (Groq free tier). "
+                "Please try again in a short while."
+            ),
+        ) from None
+    except (APITimeoutError, APIConnectionError):
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AI provider is unreachable or timed out. "
+                "Please try again shortly."
+            ),
+        ) from None
+    except GroqError as provider_error:
+        logger.error("Groq request failed: %s", provider_error)
+        raise HTTPException(
+            status_code=502, detail="AI provider request failed."
+        ) from None
+
+    chart = None
+    try:
+        chart = _assistant_chart_from_tools(tool_results)
+    except (ValidationError, ValueError, TypeError):
+        chart = None
+
+    response.headers["X-Data-Source"] = data_source
+    return ChatResponse(
+        answer=answer,
+        chart=chart,
+        sources=sorted(set(sources)),
+        data_source=data_source,
+    )

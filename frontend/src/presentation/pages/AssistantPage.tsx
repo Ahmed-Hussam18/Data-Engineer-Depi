@@ -5,19 +5,23 @@
  * application-layer assistant service:
  * - Demo Mode: predefined, clearly labeled demonstration scenarios
  *   (caveat rendered on every demo answer).
- * - Live Mode: the backend has no AI endpoint yet — every reply says so
- *   instead of pretending operational AI exists.
+ * - Live Mode: the REAL backend endpoint (POST /assistant/chat, Groq
+ *   tool-calling grounded in the platform's serving views). Errors surface
+ *   in the conversation — there is never a silent Demo fallback — and the
+ *   optional server-built chart renders inside the answer bubble.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DEMO_SCENARIO_PROMPTS,
   caveatLabel,
   getDemoAssistantReply,
-  getLiveAssistantReply,
+  sendLiveAssistantChat,
 } from "../../application/assistantService";
+import { COMPARE_COLORS } from "../../application/compareService";
 import { useDataMode } from "../../application/DataModeContext";
-import type { ChatMessage } from "../../domain/models";
+import type { AssistantChart, ChatMessage } from "../../domain/models";
 import { SendIcon, SparkleIcon } from "../components/Icons";
+import { LineChart } from "../components/LineChart";
 import { ModeSwitch } from "../components/ModeSwitch";
 
 let messageId = 0;
@@ -29,8 +33,8 @@ function nextId(): string {
 const WELCOME_LIVE: ChatMessage = {
   id: nextId(),
   role: "assistant",
-  text: "Welcome! Ask a question about the Egyptian economy. Note: the AI backend endpoint is not implemented yet, so in Live Mode I can only show the connection status instead of answers.",
-  caveat: "endpoint_unavailable",
+  text: "Welcome! Ask about basket prices, the food basket index, USD/EGP, gold or inflation. In Live Mode I answer from the platform's real serving data — and I can draw charts from it too.",
+  caveat: "none",
 };
 
 const WELCOME_DEMO: ChatMessage = {
@@ -46,6 +50,7 @@ export function AssistantPage() {
     mode === "demo" ? [WELCOME_DEMO] : [WELCOME_LIVE],
   );
   const [input, setInput] = useState("");
+  const [pending, setPending] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
   // reset the conversation when the mode changes so demo and live
@@ -53,25 +58,75 @@ export function AssistantPage() {
   useEffect(() => {
     setMessages(mode === "demo" ? [WELCOME_DEMO] : [WELCOME_LIVE]);
     setInput("");
+    setPending(false);
   }, [mode]);
 
-  const send = (event?: FormEvent, questionOverride?: string) => {
-    event?.preventDefault();
-    const question = (questionOverride ?? input).trim();
-    if (!question) return;
-    const reply =
-      mode === "demo"
-        ? getDemoAssistantReply(question)
-        : getLiveAssistantReply(question);
-    setMessages((prev) => [
-      ...prev,
-      { id: nextId(), role: "user", text: question },
-      { id: nextId(), role: "assistant", text: reply.answer, caveat: reply.caveat },
-    ]);
-    setInput("");
+  const scrollToLog = () => {
     requestAnimationFrame(() => {
       logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
     });
+  };
+
+  const send = async (event?: FormEvent, questionOverride?: string) => {
+    event?.preventDefault();
+    const question = (questionOverride ?? input).trim();
+    if (!question || pending) return;
+
+    const withUser: ChatMessage[] = [
+      ...messages,
+      { id: nextId(), role: "user", text: question },
+    ];
+    setMessages(withUser);
+    setInput("");
+    scrollToLog();
+
+    if (mode === "demo") {
+      const reply = getDemoAssistantReply(question);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "assistant",
+          text: reply.answer,
+          caveat: reply.caveat,
+        },
+      ]);
+      scrollToLog();
+      return;
+    }
+
+    // Live Mode: the real endpoint. Errors land in the conversation as
+    // honest error messages — the mode is NEVER switched and Demo data is
+    // never substituted.
+    setPending(true);
+    try {
+      const reply = await sendLiveAssistantChat(withUser);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "assistant",
+          text: reply.answer,
+          caveat: "none",
+          chart: reply.chart ?? undefined,
+          sources: reply.sources,
+        },
+      ]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "assistant",
+          text: `The request failed: ${message}`,
+          caveat: "none",
+        },
+      ]);
+    } finally {
+      setPending(false);
+      scrollToLog();
+    }
   };
 
   return (
@@ -91,9 +146,9 @@ export function AssistantPage() {
         </div>
       ) : (
         <div className="mode-banner mode-banner--live">
-          <strong>Live Mode.</strong> The backend does not expose an AI
-          assistant endpoint yet. Switch to Demo Mode to preview the
-          conversation experience with labeled sample answers.
+          <strong>Live Mode.</strong> Answers are AI-generated by the backend
+          from the platform's real serving data (Groq tool-calling). Numbers
+          come from the database — charts are drawn from the same rows.
         </div>
       )}
 
@@ -108,8 +163,21 @@ export function AssistantPage() {
               {message.role === "assistant" && message.caveat && message.caveat !== "none" && (
                 <span className="chat-caveat">{caveatLabel(message.caveat)}</span>
               )}
+              {message.role === "assistant" && message.chart && (
+                <AssistantBubbleChart chart={message.chart} />
+              )}
+              {message.role === "assistant" && message.sources && message.sources.length > 0 && (
+                <small style={{ display: "block", color: "var(--ink-400)", marginTop: "0.4rem" }}>
+                  Data: {message.sources.join(", ")}
+                </small>
+              )}
             </div>
           ))}
+          {pending && (
+            <div className="chat-bubble chat-bubble--assistant" aria-label="Assistant is thinking">
+              Analyzing platform data…
+            </div>
+          )}
         </div>
 
         {mode === "demo" && (
@@ -119,9 +187,10 @@ export function AssistantPage() {
                 key={prompt}
                 type="button"
                 className="chip"
+                disabled={pending}
                 onClick={() => {
                   setInput(prompt);
-                  send(undefined, prompt);
+                  void send(undefined, prompt);
                 }}
               >
                 <SparkleIcon size={14} /> {prompt}
@@ -130,20 +199,49 @@ export function AssistantPage() {
           </div>
         )}
 
-        <form className="chat-input-row" onSubmit={send}>
+        <form className="chat-input-row" onSubmit={(e) => void send(e)}>
           <input
             type="text"
             placeholder={mode === "demo" ? "Ask a demo question…" : "Ask a question…"}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             aria-label="Message"
+            disabled={pending}
           />
-          <button type="submit" className="chat-send" disabled={!input.trim()}>
+          <button
+            type="submit"
+            className="chat-send"
+            disabled={pending || !input.trim()}
+            aria-label={pending ? "Assistant is thinking" : "Send message"}
+          >
             <SendIcon size={16} />
             <span className="sr-only">Send</span>
           </button>
         </form>
       </div>
     </>
+  );
+}
+
+/** Chart inside an answer bubble — existing LineChart, real tool rows. */
+function AssistantBubbleChart({ chart }: { chart: AssistantChart }) {
+  return (
+    <div style={{ marginTop: "0.5rem" }}>
+      <div style={{ fontSize: "var(--text-xs)", color: "var(--ink-500)", marginBottom: "0.25rem" }}>
+        {chart.title}
+      </div>
+      <LineChart
+        height={200}
+        series={chart.series.map((series, index) => ({
+          label: series.label,
+          color: COMPARE_COLORS[index % COMPARE_COLORS.length],
+          points: series.points.map((point) => ({
+            date: point.date,
+            value: point.value,
+          })),
+        }))}
+        formatY={(value) => value.toLocaleString("en-US")}
+      />
+    </div>
   );
 }

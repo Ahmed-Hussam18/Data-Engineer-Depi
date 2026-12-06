@@ -161,9 +161,39 @@ export type AssistantCaveat =
   | "demo_scenarios"
   | "endpoint_unavailable";
 
+/** One dated point of an assistant-generated chart (real tool rows only). */
+export interface AssistantChartPoint {
+  date: string;
+  value: number | null;
+}
+
+export interface AssistantChartSeries {
+  label: string;
+  points: AssistantChartPoint[];
+}
+
+/**
+ * Optional chart returned by POST /assistant/chat. Built server-side from
+ * actual tool rows — never from model-invented numbers. Rendered with the
+ * existing LineChart component.
+ */
+export interface AssistantChart {
+  type: "line" | "bar";
+  title: string;
+  series: AssistantChartSeries[];
+}
+
 export interface AssistantReply {
   answer: string;
   caveat: AssistantCaveat;
+}
+
+/** Real Live Mode assistant reply from POST /assistant/chat. */
+export interface LiveAssistantReply {
+  answer: string;
+  chart: AssistantChart | null;
+  sources: string[];
+  dataSource: DataSourceLabel;
 }
 
 /** Chat message held by the presentation layer only. */
@@ -172,4 +202,8 @@ export interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   caveat?: AssistantCaveat;
+  /** Optional chart (Live Mode): built server-side from real tool rows. */
+  chart?: AssistantChart;
+  /** Serving views that provided the data for the answer (Live Mode). */
+  sources?: string[];
 }
