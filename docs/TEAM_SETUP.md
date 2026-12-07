@@ -239,9 +239,9 @@ DAG again.
 - **Pipeline Health** (Grafana) displays pipeline run status, rejected records
   and quality-check results.
 - **Historical FX/gold charts need an appropriate Grafana time range**: the
-  dashboard defaults to *Last 30 days*. To see the backfilled history open the
-  time picker and select a custom range (e.g. from 2024-03-02). The data is
-  there; the UI filter is what hides it.
+  dashboard defaults to *Last 1 year*. To see the full backfilled history
+  open the time picker and select a custom range (e.g. from 2024-03-02). The
+  data is there; the UI filter is what hides it.
 - After manual workbook ingestion, CBE CPI is available through `GET /indicators` and the **CBE CPI Urban Index (monthly)** and **CBE CPI Year-over-Year (monthly)** panels in Grafana. The **World Bank Annual Inflation (annual)** panel shows the separate World Bank series.
 
 ---

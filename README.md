@@ -58,7 +58,7 @@ consumers read **only** the `serving` views:
 | `serving` | Views only: the contract with the API and Grafana |
 | `ops` | `pipeline_runs`, `records_rejected`, `quality_results` |
 
-More detail: [warehouse](docs/warehouse.md), [Airflow and quality](docs/r4_airflow_quality.md), [ingestion](docs/role1_ingestion.md), [sources](docs/sources.md).
+More detail: [warehouse](docs/warehouse.md), [Airflow and quality](docs/r4_airflow_quality.md), [ingestion](docs/role1_ingestion.md), [sources](docs/sources.md), [project scripts](docs/scripts.md).
 
 ## Run locally
 

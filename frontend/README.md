@@ -31,6 +31,10 @@ VITE_API_BASE_URL=http://localhost:8000
 | `node scripts/responsive-check.mjs` | Playwright checks at 360/390/768/1024/1440/1920 px |
 | `node scripts/live-mode-check.mjs` | Live-error / Demo-fallback behavior checks (no screenshots) |
 
+The full catalog of project scripts (root `scripts/` and `frontend/scripts/`,
+with purposes, prerequisites and side effects) lives in
+[`docs/scripts.md`](../docs/scripts.md).
+
 ## Architecture
 
 ```
@@ -71,5 +75,10 @@ Rules enforced by tests (`tests/repositories/contractParity.test.ts`):
 - `serving.v_fx_gold_daily` (sql/65) is exposed through `GET /fx-gold/history`
   and is used in Live Mode; Demo Mode serves labeled demo data for the same
   contract. `v_fx_gold_vs_index` remains unexposed by `api/main.py`.
-- No AI assistant endpoint exists — Demo Mode shows labeled predefined
-  scenarios; Live Mode states that the endpoint is pending.
+- The AI Assistant works in **Live Mode** through the real backend endpoint
+  `POST /assistant/chat` (Groq-backed, answering from the platform's serving
+  views via allowlisted read-only tools, with optional charts built from
+  actual rows). **Demo Mode** serves clearly labeled predefined scenarios.
+  The Groq API key stays on the backend (`.env`) and never reaches the
+  frontend. Without `GROQ_API_KEY` the chat endpoint answers HTTP 503
+  "not configured" while every other route keeps working.
