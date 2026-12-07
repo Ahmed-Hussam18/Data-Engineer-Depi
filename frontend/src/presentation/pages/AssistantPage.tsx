@@ -21,6 +21,7 @@ import { AssistantRequestGuard } from "../../application/assistantRequestGuard";
 import { COMPARE_COLORS } from "../../application/compareService";
 import { useDataMode } from "../../application/DataModeContext";
 import type { AssistantChart, ChatMessage } from "../../domain/models";
+import { AssistantMessageContent } from "../components/AssistantMessageContent";
 import { SendIcon, SparkleIcon } from "../components/Icons";
 import { LineChart } from "../components/LineChart";
 import { ModeSwitch } from "../components/ModeSwitch";
@@ -188,7 +189,13 @@ export function AssistantPage() {
               key={message.id}
               className={`chat-bubble chat-bubble--${message.role === "user" ? "user" : "assistant"}`}
             >
-              {message.text}
+              {/* user messages stay PLAIN TEXT (never parsed as Markdown or
+                  HTML); only assistant output goes through the safe renderer */}
+              {message.role === "user" ? (
+                message.text
+              ) : (
+                <AssistantMessageContent text={message.text} />
+              )}
               {message.role === "assistant" && message.caveat && message.caveat !== "none" && (
                 <span className="chat-caveat">{caveatLabel(message.caveat)}</span>
               )}

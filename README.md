@@ -36,8 +36,13 @@ consumers read **only** the `serving` views:
   `X-Data-Source` (`primary` / `demo_fallback`) to every data response.
 - The **React frontend** (Overview, Commodity Prices, Economic Indicators,
   Compare & Analyze, AI Assistant, About) consumes FastAPI over HTTP — it
-  never touches the database directly, and its AI Assistant is a demo chat UI
-  with predefined scenarios (no AI backend exists yet).
+  never touches the database directly. Its AI Assistant is the real
+  backend endpoint `POST /assistant/chat`: in **Live Mode** the backend
+  uses **Groq** to answer from the platform's own `serving` views through
+  allowlisted read-only tools (with optional charts built from actual
+  database rows), while **Demo Mode** serves clearly labeled predefined
+  scenarios. The Groq API key stays on the backend and is never exposed to
+  the frontend.
 - **Grafana** connects to PostgreSQL through the HAProxy `db-router` service
   (not through FastAPI) with the read-only `reader` role. All of its panels
   query `serving` views — the Pipeline Health dashboard reads
