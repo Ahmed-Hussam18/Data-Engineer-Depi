@@ -53,6 +53,73 @@ it, so the scheduler container is recreated with the mount.
 
 ---
 
+## A2. AI Assistant setup (Groq)
+
+The frontend AI Assistant page has two modes:
+
+- **Demo Mode** — clearly labeled predefined scenarios. No configuration, no
+  AI provider; the answers are simulated samples for the presentation.
+- **Live Mode** — the real backend endpoint `POST /assistant/chat`. The
+  backend uses **Groq** and answers from the platform's own `serving` data
+  through allowlisted, read-only tool queries. Responses may include charts
+  built from actual database rows.
+
+### 1. Create the Groq API key
+
+1. Go to <https://console.groq.com/keys> (Groq console → **API Keys**) and
+   create a free API key.
+2. Open your local `.env` file (it is git-ignored — the key must never be
+   committed or shown to the frontend).
+3. Configure the variables:
+
+   ```env
+   GROQ_API_KEY=your_actual_key
+   GROQ_MODEL=openai/gpt-oss-120b
+   GROQ_TIMEOUT_SECONDS=30
+   ```
+
+   These defaults match `.env.example`, `docker-compose.yml` and
+   `api/main.py`. The key stays on the backend only — never put it in
+   frontend environment variables and never commit it.
+
+### 2. Restart the API
+
+```powershell
+docker compose up -d --build api
+```
+
+With the key configured, Live Mode works. Without `GROQ_API_KEY`, the rest
+of the platform keeps working normally — only `POST /assistant/chat` answers
+HTTP 503 "AI assistant is not configured". Groq **free-tier rate limits**
+may answer HTTP 429; wait a short while and retry.
+
+### 3. Verify (read-only, no data loading)
+
+Node.js (including npm) is required to run the React frontend. Docker Compose
+starts the backend services only. In a separate terminal from the repository
+root, start the frontend:
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open <http://localhost:5173>, then follow these checks:
+
+1. Select **Live Mode**.
+2. Ask a question about the platform data, for example
+   "What is the latest USD/EGP rate?".
+3. Confirm the answer cites real values and mentions its serving view
+   (`serving.v_fx_gold_daily`), optionally with a chart.
+4. Switch to **Demo Mode** and confirm the reply is explicitly labeled as a
+   predefined demo scenario (not AI-generated).
+
+Do not unpause DAGs, trigger scraping runs or load data as part of this
+verification.
+
+---
+
 ## B. Real data acquisition (all four sources)
 
 Every DAG is paused on creation. To bootstrap a source, **unpause first, then
