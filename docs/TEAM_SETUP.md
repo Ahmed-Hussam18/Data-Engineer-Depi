@@ -95,7 +95,19 @@ may answer HTTP 429; wait a short while and retry.
 
 ### 3. Verify (read-only, no data loading)
 
-1. Open the frontend and select **Live Mode**.
+Node.js (including npm) is required to run the React frontend. Docker Compose
+starts the backend services only. In a separate terminal from the repository
+root, start the frontend:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>, then follow these checks:
+
+1. Select **Live Mode**.
 2. Ask a question about the platform data, for example
    "What is the latest USD/EGP rate?".
 3. Confirm the answer cites real values and mentions its serving view
