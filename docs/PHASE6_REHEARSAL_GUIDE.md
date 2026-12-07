@@ -35,8 +35,11 @@ service by its role, do not require every container to be `healthy`:
 - `demo-postgres` is optional: it only starts with the `demo-failover`
   compose profile, so its absence in a normal demo is expected.
 
-All Airflow DAGs start paused — unpause in the UI (`http://localhost:8080`)
-when a live collection run is part of the demo.
+All Airflow DAGs start paused. For a live collection demo, unpause the relevant
+FX/gold, World Bank, or Metro DAG in the UI (`http://localhost:8080`). Keep
+`official_file_monthly` paused between workbook updates; only unpause and
+trigger it after replacing the CBE workbook manually, then pause it again
+when the run finishes (see `docs/TEAM_SETUP.md`).
 
 Start the React frontend in a separate terminal from the repository root:
 
