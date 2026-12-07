@@ -41,7 +41,6 @@ export function BarChart({
   const values = points
     .map((p) => p.value)
     .filter((v): v is number => v !== null && Number.isFinite(v));
-  if (values.length === 0 || width === 0) return null;
 
   let min = Math.min(0, ...values);
   const max = Math.max(...values);
@@ -55,9 +54,14 @@ export function BarChart({
   const yScale = (value: number): number =>
     PAD.top + (1 - (value - ticks[0]) / (ticks[ticks.length - 1] - ticks[0])) * innerHeight;
 
+  /* The container MUST always render: the ResizeObserver measures it, so an
+   * early `return null` while width is still 0 would prevent the observer
+   * from ever attaching (charts could never appear). Mirrors LineChart,
+   * which renders the container and only hides the SVG until measured. */
   return (
     <div className="chart-container" ref={containerRef}>
-      <svg width={width} height={height} role="img" aria-label="Bar chart">
+      {width > 0 && values.length > 0 && (
+        <svg width={width} height={height} role="img" aria-label="Bar chart">
         {ticks.map((tick) => (
           <g key={tick}>
             <line
@@ -114,7 +118,8 @@ export function BarChart({
               </text>
             );
           })}
-      </svg>
+        </svg>
+      )}
     </div>
   );
 }

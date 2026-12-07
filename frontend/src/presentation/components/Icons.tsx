@@ -149,6 +149,40 @@ export function ActivityIcon(props: IconProps) {
   );
 }
 
+/** Lucide "message-square-plus" — start a new assistant conversation. */
+export function MessagePlusIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.9 8.9 0 0 1-3.8-.8L3 20l.9-4.1A8.4 8.4 0 1 1 21 11.5Z" />
+      <path d="M12 8v6" />
+      <path d="M9 11h6" />
+    </Icon>
+  );
+}
+
+/** Lucide "eraser" — clear the current assistant conversation. */
+export function EraserIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4L13.6 4.4a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4L11 19" />
+      <path d="M22 21H7" />
+      <path d="m5 11 8 8" />
+    </Icon>
+  );
+}
+
+/** Lucide "maximize" — enlarge a chart inside the conversation. */
+export function MaximizeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+      <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </Icon>
+  );
+}
+
 /** Lucide "flask-conical" — beaker, used for the Demo data-mode option. */
 export function FlaskIcon(props: IconProps) {
   return (
