@@ -206,7 +206,8 @@ quality gate, `ops` schema, optional Azure raw upload (`dags/`,
 3. Platform integration of the frontend (the pages and UX themselves are
    presented by R2): show that the React app talks only to the FastAPI
    endpoints backed by R3's serving views — e.g. open **Compare & Analyze**
-   while the Network tab shows the `/compare/...` API call — and demonstrate
+   while the Network tab shows requests to `/prices/latest`,
+   `/indicators`, or `/fx-gold/history` — and demonstrate
    the Live/Demo switch behavior from the platform side: switch to Demo
    (clearly labeled simulated data), switch back to Live — no stale values.
 4. Grafana (`http://localhost:3000`): Economic Analytics + Pipeline Health
@@ -222,7 +223,7 @@ quality gate, `ops` schema, optional Azure raw upload (`dags/`,
 ## Shared talking points
 
 - **Live/Demo honesty:** Live never silently falls back to Demo; the API
-  labels the serving database on every response (`X-Data-Source`).
+  labels serving-view data responses with `X-Data-Source`.
 - **Testing:** CI runs four workflow jobs (backend pytest incl. a live
   Docker failover exercise, fresh-checkout, frontend, airflow regression
   tests) — quote the green results of the latest run rather than fixed
