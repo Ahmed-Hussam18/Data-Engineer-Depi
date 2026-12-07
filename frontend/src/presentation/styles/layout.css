@@ -367,11 +367,18 @@
   .sidebar {
     width: var(--sidebar-width);
     flex: 0 0 var(--sidebar-width);
-    /* white panel inset from the window edges, like the reference */
-    height: calc(100dvh - 16px);
-    margin: 8px;
-    border: 1px solid var(--line-soft);
-    border-radius: 14px;
+    /* Full-height permanent sidebar: flush with the viewport's top, left
+       and bottom edges. No floating-card margins, outer border or rounding.
+       The sticky positioning from the tablet block keeps it in place while
+       the main content scrolls beside it. */
+    height: 100vh;
+    height: 100dvh;
+    top: 0;
+    left: 0;
+    margin: 0;
+    border: none;
+    border-right: 1px solid var(--line-soft);
+    border-radius: 0;
     overflow: hidden;
     padding: 0.9rem 0.65rem 0;
   }
