@@ -16,7 +16,7 @@ def load():
 with DAG(
     dag_id="hello_dag",
     start_date=pendulum.datetime(2026, 10, 1, tz="Africa/Cairo"),
-    schedule="0 6 * * *",          # يومي 06:00 بتوقيت القاهرة
+    schedule=None,                 # sample DAG: manual runs only, never scheduled
     catchup=False,
     default_args={"retries": 3, "retry_delay": timedelta(minutes=5)},
     tags=["test"],
