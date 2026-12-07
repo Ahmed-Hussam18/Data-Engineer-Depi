@@ -21,7 +21,7 @@
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-/** Only http(s)/mailto links become clickable; anything else stays text. */
+/** Only HTTP and HTTPS links become clickable; anything else stays text. */
 function isSafeHttpUrl(href: string): boolean {
   try {
     const url = new URL(href);

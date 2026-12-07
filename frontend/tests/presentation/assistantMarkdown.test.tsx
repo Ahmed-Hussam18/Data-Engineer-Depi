@@ -139,6 +139,13 @@ describe("AssistantMessageContent — security", () => {
     expect(html).toMatch(/rel="noopener noreferrer"/);
   });
 
+  it("keeps ordinary HTTP links usable, new tab, with noopener noreferrer", () => {
+    const html = render("[Example](http://example.com/data)");
+    expect(html).toContain('href="http://example.com/data"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+  });
+
   it("does not render raw inline HTML elements", () => {
     const html = render("Hello <em>injected</em> world");
     // skipHtml drops the HTML node: no active element is created, and the
