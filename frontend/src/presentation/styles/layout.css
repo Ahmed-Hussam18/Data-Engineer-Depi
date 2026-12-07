@@ -1,13 +1,9 @@
-﻿/*
- * App layout Ã¢â‚¬â€ rebuilt to match the approved reference screenshot
- * (design-reference/overview-reference.png):
- * - Desktop: white sidebar (logo mark + wordmark, pill navigation with a
- *   light-green active state, Cairo cityscape anchored to the bottom) and a
- *   content area on a soft pale-green canvas with a subtle header glow.
- * - Tablet (768â€”1024px): compact icon-only sidebar, same visual language.
- * - Mobile (<768px): sticky top bar + bottom navigation (exactly 5 items)
- *   and a "More" drawer listing all six pages.
- * Breakpoints: mobile < 768px, tablet 768â€”1024px, desktop > 1024px.
+/*
+ * App layout:
+ * - Desktop: full-height sidebar with the brand logo, navigation and Cairo illustration.
+ * - Tablet (768-1024px): compact icon-only sidebar.
+ * - Mobile (<768px): sticky top bar, five-item bottom navigation and More drawer.
+ * Breakpoints: mobile <768px, tablet 768-1024px, desktop >1024px.
  */
 
 /* ---------- shell (mobile-first) ---------- */
@@ -25,7 +21,7 @@
   padding-bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom) + 1.25rem);
 }
 
-/* Soft pale-green canvas with a subtle header glow Ã¢â‚¬â€ replaces the old
+/* Soft pale-green canvas with a subtle header glow - replaces the old
  * oversized animated waves (not part of the reference). */
 .page-canvas {
   position: fixed;
@@ -69,7 +65,7 @@
   margin-top: 0.2rem;
 }
 
-/* mobile: the sticky topbar carries the mode switch â€” the page-header
+/* mobile: the sticky topbar carries the mode switch - the page-header
  * instance would only duplicate it */
 @media (max-width: 767px) {
   .page-header .mode-switch {
