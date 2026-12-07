@@ -436,14 +436,28 @@
   }
 
   /* bottom illustration: anchored to the sidebar bottom, full width,
-   * artwork scaled up without distortion (never crops the Cairo Tower) */
+   * artwork scaled up without distortion (never crops the Cairo Tower).
+   * Square source (1:1): at the full sidebar width the height is 236px,
+   * inside the 320px max-height, so contain leaves it undistorted.
+   * Bottom corners rounded only (design radius). */
+  /* illustration: natural aspect ratio, anchored to the bottom of the white
+   * sidebar surface (margin-top: auto pushes it down after the nav), nearly
+   * the full inner sidebar width, full-bleed to the side edges. The panel's
+   * overflow:hidden + border-radius clip the bottom corners to match the
+   * sidebar shape. The top edge fades out (mask) so the image's own opaque
+   * sky never shows a rectangular boundary against the white panel. */
   .sidebar__illustration {
+    display: block;
     width: calc(100% + 1.3rem); /* full-bleed to the sidebar edges */
-    max-height: 320px;
+    max-width: none; /* override the global img{max-width:100%} clamp that
+                        otherwise leaves a 21px white strip on the right */
+    height: auto;
+    margin: 12px -0.65rem 0; /* extend to the side edges */
+    margin-top: auto; /* anchor to the bottom of the sidebar */
     object-fit: contain;
-    object-position: left bottom;
-    margin: 0 -0.65rem; /* extend to the side edges */
-    margin-top: 0.75rem;
+    object-position: bottom left;
     border-radius: 0;
+    mask-image: linear-gradient(to top, #000 70%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, #000 70%, transparent 100%);
   }
 }
