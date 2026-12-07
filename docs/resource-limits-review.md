@@ -39,7 +39,7 @@ container (`ecommerce_postgres`, not part of this project) was also running.
 
 ## Why fixed limits are NOT justified yet
 
-1. **The snapshot is idle.** The real memory/c CPU peaks happen during a
+1. **The snapshot is idle.** The real memory and CPU peaks happen during a
    pipeline run (`metro_daily` crawl + transform + load) and during Grafana
    dashboards rendering long ranges — none of that was active.
 2. **Airflow workers spike.** Airflow is the only component with a known
@@ -50,23 +50,33 @@ container (`ecommerce_postgres`, not part of this project) was also running.
 3. **Postgres memory is workload-driven** (shared_buffers, connection
    count, query size) — the current 84.6 MiB idle value says nothing about a
    backfill or a large dashboard range query.
-4. Wrong limits can cause OOM kills inside Postgres or Airflow mid-run and
-   **corrupt an in-flight load**, which is a worse outcome than the original
-   LOW-priority audit finding.
+4. Wrong limits can interrupt an **active Airflow task or database
+   operation** mid-run; the failed work then needs retries and
+   reconciliation (re-running the task/pipeline and reconciling any partial
+   writes) before the pipeline is consistent again — a worse outcome than
+   the original LOW-priority audit finding.
 
 ## How to collect representative measurements (before introducing limits)
 
-1. Start the normal stack (`docker compose up -d`) with all DAGs unpaused.
-2. Trigger (or wait for) a real `metro_daily` run and run
-   `docker stats --no-stream` every ~30 s for the whole run; save the output
-   (e.g. `docker stats --no-stream >> artifacts/resource-samples.txt`).
-3. Repeat during: an `fx_gold_daily` run, a Grafana session rendering the
-   Economic Analytics dashboard over "Last 1 year", and a typical assistant
-   chat (Live Mode).
-4. Take the observed **peak** per service, add ~50% headroom, and only then
+**Controlled measurement procedure — never as part of routine work or a
+documentation task:**
+
+1. Keep **all DAGs paused** by default. Do **not** unpause every DAG
+   together.
+2. Only run measurements inside an **explicitly approved measurement
+   window**, authorized by the team/owner.
+3. Run **one selected, approved DAG at a time** as a controlled manual run
+   from the Airflow UI/CLI. Do **not** enable recurring schedules merely to
+   measure resource usage.
+4. Collect `docker stats --no-stream` samples throughout the selected
+   workload (e.g. every ~30 s during the whole run, saved to a file).
+5. Measure the other workloads **separately** (an `fx_gold_daily` run, a
+   Grafana session rendering long ranges, a typical assistant chat) — do
+   not mix workloads in one window.
+6. Take the observed **peak** per service, add ~50% headroom, and only then
    set `mem_limit`/`cpus` per service (in the service block, or per-service
    overrides that keep the `airflow-init` bootstrap job unconstrained).
-5. Re-measure after any limit change and confirm no service is OOM-killed or
+7. Re-measure after any limit change and confirm no service is OOM-killed or
    CPU-throttled during a real run (`docker inspect --format
    '{{.State.OOMKilled}}' <container>`).
 
@@ -74,6 +84,9 @@ container (`ecommerce_postgres`, not part of this project) was also running.
 
 - Docker Compose v2 syntax for limits is `mem_limit` / `cpus` (single-host
   deployment; `deploy.resources` applies to Swarm and is not used here).
-- The lowest-risk interim protection is the existing 127.0.0.1 port binding
-  and the fact that all services share one developer workstation — there is
-  no multi-tenant exposure to protect against.
+- Binding all published ports to `127.0.0.1` limits **network exposure**
+  (nothing is reachable from other machines); it does **not** protect the
+  host from CPU/RAM exhaustion by the containers themselves — that is what
+  resource limits would be for, once justified by measurements.
+- There is no multi-tenant exposure to protect against in the current
+  local-development posture.

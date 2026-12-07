@@ -14,7 +14,9 @@ Conventions:
 
 - **Safe validation checks**: `frontend/scripts/*-check.mjs` — they start and
   stop a local `vite preview` server on port 4173, never touch the database
-  or Airflow, and produce no screenshots/videos.
+  or Airflow, and produce no screenshots/videos. Their default mode is
+  backend-offline (`console-check.mjs` also has an optional live-API mode —
+  see below).
 - **Intentional-use scripts**: the root scripts and the asset generators
   write persistent data/files — run them only when you mean it.
 
@@ -50,16 +52,61 @@ Conventions:
   (`src/connectors` imports).
 - **Network access:** yes (FX/Gold API and World Bank API).
 - **Database/data writes:** no database access; **overwrites the tracked
-  sample files** in `tests/samples/` (`fx_gold_sample.json`,
-  `world_bank_sample.json`) with fresh real data.
+  sample files** in `tests/samples/`:
+  - `tests/samples/world_bank_egy_inflation.json` (World Bank raw response)
+  - `tests/samples/fx_gold_usd_latest.json` (FX/Gold raw response)
 - **Side effects:** replaces those sample files — only run when refreshing
   the samples is intended.
 
 ## `frontend/scripts/` (Node .mjs — run from `frontend/`)
 
-All browser checks are offline: they mock/serve the frontend locally and
-never touch the database, Airflow, or any external API, and they produce **no
-screenshots, videos, or other media**.
+### Common prerequisites and behavior
+
+- Node dependencies installed in `frontend/` (`npm install`).
+- Scripts that launch a browser need the **Playwright Chromium browser**
+  (`npx playwright install chromium`, once).
+- The check scripts serve the **production build**, so run `npm run build`
+  first where a fresh build is required.
+- They start a `vite preview` server on **port 4173**; the shared helper
+  (`preview-server.mjs`) **terminates any process already listening on that
+  port** before starting.
+- All browser checks produce **no screenshots, videos, or other media**.
+
+### Network behavior — two distinct modes
+
+**A. Default mode (backend offline).** Run without arguments:
+
+```bash
+node scripts/console-check.mjs
+```
+
+Uses the existing frontend build, is intended for
+**backend-offline / error-state verification** (Live Mode must show error
+states and never fall back to Demo), and does **not** intentionally require
+a live API.
+
+**B. Optional live-API mode.** Pass an explicit API base URL as the first
+argument:
+
+```bash
+node scripts/console-check.mjs http://localhost:8000
+```
+
+`console-check.mjs` only supports this optional mode: with an API base it
+**rebuilds the frontend** with `VITE_API_BASE_URL` set to that address,
+performs a Live Mode request to `<apiBase>/prices/latest`, and **requires a
+successful API response** to pass. The API must allow the preview origin
+(`http://localhost:4173`) in its CORS configuration. This mode **may access
+a remote API** if a remote address is supplied — it is not offline.
+
+### Offline vs intentional scripts
+
+- The `*-check.mjs` browser scripts are safe validation checks in their
+  **default offline mode**; they start and stop a local preview server and
+  never touch the database or Airflow.
+- Scripts that require internet or write data (`backfill_fx_gold.py`,
+  `fetch_samples.py`, `generate-icons.mjs`, the optional live-API mode of
+  `console-check.mjs`) should only be run intentionally.
 
 ### `frontend/scripts/compare-interaction-check.mjs`
 
@@ -76,9 +123,11 @@ screenshots, videos, or other media**.
 - **Purpose:** loads all six routes in Demo and Live modes and fails on any
   uncaught page error or unexpected console error (known CORS-blocked
   requests on non-allowlisted origins are reported separately).
-- **Command:** `node scripts/console-check.mjs`
+- **Command:** `node scripts/console-check.mjs [apiBase]`
 - **Prerequisites:** production build; the script starts its own preview
-  server.
+  server. With an `apiBase` argument it **rebuilds the frontend** for that
+  address and requires a successful `GET <apiBase>/prices/latest` response
+  (see the network-behavior section above).
 
 ### `frontend/scripts/live-mode-check.mjs`
 
