@@ -101,8 +101,8 @@ root, start the frontend:
 
 ```powershell
 cd frontend
-npm ci
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
 
 Open <http://localhost:5173>, then follow these checks:
