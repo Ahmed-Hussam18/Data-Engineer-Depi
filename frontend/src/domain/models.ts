@@ -202,4 +202,13 @@ export interface ChatMessage {
   chart?: AssistantChart;
   /** Serving views that provided the data for the answer (Live Mode). */
   sources?: string[];
+  /**
+   * Optional frontend-only provenance metadata (Phase 5): which database the
+   * backend reported through the X-Data-Source header for THIS reply
+   * ("primary" | "demo_fallback"). Purely presentational — it does not
+   * change the backend response contract in any way.
+   */
+  dataSource?: DataSourceLabel;
+  /** Rendered as a readable error bubble (failed Live Mode requests). */
+  isError?: boolean;
 }

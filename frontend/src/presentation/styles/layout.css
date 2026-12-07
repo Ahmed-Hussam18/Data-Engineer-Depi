@@ -484,3 +484,43 @@
     -webkit-mask-image: linear-gradient(to top, #000 70%, transparent 100%);
   }
 }
+
+/* ---------- AI Assistant route: full-height chat layout (scoped) ----------
+ * The Assistant page marks its route with body.assistant-route (added/removed
+ * by AssistantPage). These rules ONLY apply while that class is present, so
+ * the Sidebar, navigation and every other page keep their exact behavior.
+ * Goal: a fixed-height shell so only the conversation history scrolls and
+ * the composer always stays visible. */
+body.assistant-route .app-shell {
+  height: var(--assistant-vvh, 100dvh);
+  min-height: 0;
+}
+
+body.assistant-route .app-main {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  /* mobile: keep the workspace above the fixed bottom navigation + safe area */
+  padding-bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom));
+}
+
+body.assistant-route .content {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+  padding: 0.85rem clamp(0.9rem, 2vw, 1.75rem);
+}
+
+@media (min-width: 768px) {
+  /* tablet + desktop: sidebar present, no bottom nav; the flex column
+   * app-main already fills the shell height */
+  body.assistant-route .app-main {
+    padding-bottom: 0;
+  }
+
+  body.assistant-route .content {
+    padding: 1rem clamp(1.1rem, 2.5vw, 2.25rem);
+  }
+}
