@@ -33,7 +33,8 @@ Conventions:
 - **Working directory:** repository root.
 - **Prerequisites:** internet access, the Docker Compose database running
   (it connects through the normal Compose configuration), and the Python
-  environment from `requirements-dev.txt`.
+  environment with both `requirements-dev.txt` and
+  `api/requirements.txt` installed (`psycopg2-binary` is required).
 - **Network access:** yes (FX/gold CDN endpoints).
 - **Database/data writes:** **yes — writes rows into `raw.api_responses`**
   (persistent). Loading into the DWH happens through the normal
@@ -67,9 +68,10 @@ Conventions:
   (`npx playwright install chromium`, once).
 - The check scripts serve the **production build**, so run `npm run build`
   first where a fresh build is required.
-- They start a `vite preview` server on **port 4173**; the shared helper
-  (`preview-server.mjs`) **terminates any process already listening on that
-  port** before starting.
+- They start a `vite preview` server on **port 4173**. On Windows,
+  `preview-server.mjs` uses `cmd.exe` and `taskkill` to stop any
+  process already listening on that port and to clean up afterward.
+  That cleanup does not work as intended in Codespaces/Linux.
 - All browser checks produce **no screenshots, videos, or other media**.
 
 ### Network behavior — two distinct modes
