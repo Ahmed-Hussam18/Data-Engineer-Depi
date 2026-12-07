@@ -15,36 +15,42 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import {
-  CartIcon,
-  ChartIcon,
-  CloseIcon,
-  GridIcon,
-  HomeIcon,
-  InfoIcon,
-  SparkleIcon,
-  SwapIcon,
-} from "../components/Icons";
+  ChartColumn,
+  House,
+  Info,
+  Layers,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
+import { CloseIcon, GridIcon } from "../components/Icons";
 import { ModeSwitch } from "../components/ModeSwitch";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Overview", icon: HomeIcon },
-  { to: "/prices", label: "Commodity Prices", icon: CartIcon },
-  { to: "/indicators", label: "Economic Indicators", icon: ChartIcon },
-  { to: "/compare", label: "Compare & Analyze", icon: SwapIcon },
-  { to: "/assistant", label: "AI Assistant", icon: SparkleIcon },
-  { to: "/about", label: "About", icon: InfoIcon },
+  { to: "/", label: "Overview", icon: House, tone: "green" },
+  { to: "/indicators", label: "Economic Indicators", icon: ChartColumn, tone: "blue" },
+  { to: "/prices", label: "Commodity Prices", icon: TrendingUp, tone: "amber" },
+  { to: "/compare", label: "Comparative Analysis", icon: Layers, tone: "violet" },
+  { to: "/assistant", label: "AI Assistant", icon: Sparkles, tone: "purple" },
+  { to: "/about", label: "About", icon: Info, tone: "teal" },
 ] as const;
 
-const BOTTOM_NAV_ITEMS = [
-  NAV_ITEMS[0], // Overview
-  NAV_ITEMS[1], // Commodity Prices
-  NAV_ITEMS[3], // Compare & Analyze
-  NAV_ITEMS[4], // AI Assistant
-] as const;
+// Mobile bottom navigation keeps its existing pattern (Overview, Commodity
+// Prices, Comparative Analysis, AI Assistant, More) — selected by route so
+// the desktop sidebar order never changes the mobile layout.
+type NavItem = (typeof NAV_ITEMS)[number];
+const BOTTOM_NAV_ROUTES = ["/", "/prices", "/compare", "/assistant"] as const;
+const BOTTOM_NAV_ITEMS: readonly NavItem[] = BOTTOM_NAV_ROUTES.map(
+  (to) => NAV_ITEMS.find((item) => item.to === to)!,
+);
 
 /** Brand assets: crisp logo mark + reference-extracted illustration. */
 function logoMark(): string {
   return `${import.meta.env.BASE_URL}assets/brand/logo-mark.svg`;
+}
+
+/** Full approved logo artwork (emblem + wordmark, 3:1) for the sidebar. */
+function brandLogo(): string {
+  return `${import.meta.env.BASE_URL}assets/brand/egypt-economic-intelligence-logo.png`;
 }
 
 function cairoIllustration(): string {
@@ -79,20 +85,20 @@ export function AppLayout() {
           <img src={logoMark()} alt="" width="38" height="38" />
         </div>
         <div className="sidebar__brand">
-          <img
-            src={logoMark()}
-            alt=""
-            className="sidebar__brand-mark"
-            width="34"
-            height="34"
-          />
-          <span className="sidebar__brand-name">
-            Egypt Economic
-            <small>Intelligence</small>
-          </span>
+          {/* clip wrapper: visually removes the source image's own blank
+              white margins (measured 140/110/149/134 px in the 2172x724
+              source) without touching the asset — the complete artwork
+              stays visible */}
+          <div className="sidebar__brand-logo-clip">
+            <img
+              src={brandLogo()}
+              alt="Egypt Economic Intelligence Platform"
+              className="sidebar__brand-logo"
+            />
+          </div>
         </div>
         <nav className="sidebar__nav" aria-label="Main navigation">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {NAV_ITEMS.map(({ to, label, icon: Icon, tone }) => (
             <NavLink
               key={to}
               to={to}
@@ -102,7 +108,9 @@ export function AppLayout() {
               }
               title={label}
             >
-              <Icon size={18} strokeWidth={2} />
+              <span className={`nav-ico nav-ico--${tone}`}>
+                <Icon size={16} strokeWidth={2} />
+              </span>
               <span className="sidebar__label">{label}</span>
             </NavLink>
           ))}

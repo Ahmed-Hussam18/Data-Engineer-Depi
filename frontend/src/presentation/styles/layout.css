@@ -1,13 +1,13 @@
-/*
- * App layout â€” rebuilt to match the approved reference screenshot
+﻿/*
+ * App layout Ã¢â‚¬â€ rebuilt to match the approved reference screenshot
  * (design-reference/overview-reference.png):
  * - Desktop: white sidebar (logo mark + wordmark, pill navigation with a
  *   light-green active state, Cairo cityscape anchored to the bottom) and a
  *   content area on a soft pale-green canvas with a subtle header glow.
- * - Tablet (768—1024px): compact icon-only sidebar, same visual language.
+ * - Tablet (768â€”1024px): compact icon-only sidebar, same visual language.
  * - Mobile (<768px): sticky top bar + bottom navigation (exactly 5 items)
  *   and a "More" drawer listing all six pages.
- * Breakpoints: mobile < 768px, tablet 768—1024px, desktop > 1024px.
+ * Breakpoints: mobile < 768px, tablet 768â€”1024px, desktop > 1024px.
  */
 
 /* ---------- shell (mobile-first) ---------- */
@@ -25,7 +25,7 @@
   padding-bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom) + 1.25rem);
 }
 
-/* Soft pale-green canvas with a subtle header glow â€” replaces the old
+/* Soft pale-green canvas with a subtle header glow Ã¢â‚¬â€ replaces the old
  * oversized animated waves (not part of the reference). */
 .page-canvas {
   position: fixed;
@@ -69,7 +69,7 @@
   margin-top: 0.2rem;
 }
 
-/* mobile: the sticky topbar carries the mode switch — the page-header
+/* mobile: the sticky topbar carries the mode switch â€” the page-header
  * instance would only duplicate it */
 @media (max-width: 767px) {
   .page-header .mode-switch {
@@ -316,7 +316,7 @@
   .sidebar__link {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: center; /* compact icon rail: centered (desktop resets) */
     gap: 0;
     min-height: 44px;
     padding: 0;
@@ -327,10 +327,43 @@
     font-weight: 550;
   }
 
+  /* no underline in any interaction state (global a:hover override) */
+  .sidebar__link:hover,
+  .sidebar__link:focus,
+  .sidebar__link:focus-visible,
+  .sidebar__link:active,
+  .sidebar__link.is-active,
+  .sidebar__link:visited {
+    text-decoration: none;
+  }
+
   .sidebar__link svg {
     flex-shrink: 0;
-    color: var(--ink-500);
   }
+
+  /* colorful rounded-square icon containers (per-item tone) */
+  .nav-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .nav-ico svg {
+    width: 16px;
+    height: 16px;
+    color: inherit;
+  }
+
+  .nav-ico--green { color: #16734a; background: #e7f2ec; }
+  .nav-ico--blue { color: #3478c5; background: #e9f1fa; }
+  .nav-ico--amber { color: #c58a32; background: #f9f1e2; }
+  .nav-ico--violet { color: #8064b5; background: #f1ecf8; }
+  .nav-ico--purple { color: #8055c7; background: #f2ecf9; }
+  .nav-ico--teal { color: #328c89; background: #e6f3f2; }
 
   .sidebar__link:hover {
     background: var(--surface-muted);
@@ -341,9 +374,6 @@
     color: var(--mint-700);
   }
 
-  .sidebar__link.is-active svg {
-    color: var(--mint-700);
-  }
 
   .sidebar__label {
     display: none;
@@ -388,33 +418,30 @@
   }
 
   .sidebar__brand {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.15rem 0.35rem 0.9rem;
+    display: block;
+    /* balanced vertical spacing around the VISIBLE artwork: the clip
+       wrapper below removes the source image's internal blank margins */
+    padding: 10px 0.35rem 8px;
   }
 
-  .sidebar__brand-mark {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    flex-shrink: 0;
+  /* clip wrapper measured from the source (2172x724, displayed at 209px =
+     scale 0.0962): blank margins top 140px/bottom 110px/left 149px/right
+     134px -> 13.5/10.6/14.3/12.9 px displayed. The wrapper shows only the
+     artwork box (182x46 displayed); the img is pulled by the blank margins.
+     The full artwork stays visible; nothing is cropped but blank space. */
+  .sidebar__brand-logo-clip {
+    width: 182px;
+    height: 46px;
+    overflow: hidden;
   }
 
-  .sidebar__brand-name {
-    display: flex;
-    flex-direction: column;
-    font-size: 0.84rem;
-    line-height: 1.25;
-    color: var(--ink-900);
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-
-  .sidebar__brand-name small {
-    color: var(--ink-500);
-    font-weight: 550;
-    font-size: 0.84rem;
+  .sidebar__brand-logo {
+    display: block;
+    width: 209px;
+    max-width: none;
+    height: auto;
+    margin: -13.5px 0 0 -14.3px;
+    object-fit: contain;
   }
 
   .sidebar__nav {
