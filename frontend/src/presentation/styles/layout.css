@@ -1,13 +1,9 @@
 /*
- * App layout â€” rebuilt to match the approved reference screenshot
- * (design-reference/overview-reference.png):
- * - Desktop: white sidebar (logo mark + wordmark, pill navigation with a
- *   light-green active state, Cairo cityscape anchored to the bottom) and a
- *   content area on a soft pale-green canvas with a subtle header glow.
- * - Tablet (768—1024px): compact icon-only sidebar, same visual language.
- * - Mobile (<768px): sticky top bar + bottom navigation (exactly 5 items)
- *   and a "More" drawer listing all six pages.
- * Breakpoints: mobile < 768px, tablet 768—1024px, desktop > 1024px.
+ * App layout:
+ * - Desktop: full-height sidebar with the brand logo, navigation and Cairo illustration.
+ * - Tablet (768-1024px): compact icon-only sidebar.
+ * - Mobile (<768px): sticky top bar, five-item bottom navigation and More drawer.
+ * Breakpoints: mobile <768px, tablet 768-1024px, desktop >1024px.
  */
 
 /* ---------- shell (mobile-first) ---------- */
@@ -25,7 +21,7 @@
   padding-bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom) + 1.25rem);
 }
 
-/* Soft pale-green canvas with a subtle header glow â€” replaces the old
+/* Soft pale-green canvas with a subtle header glow - replaces the old
  * oversized animated waves (not part of the reference). */
 .page-canvas {
   position: fixed;
@@ -69,7 +65,7 @@
   margin-top: 0.2rem;
 }
 
-/* mobile: the sticky topbar carries the mode switch — the page-header
+/* mobile: the sticky topbar carries the mode switch - the page-header
  * instance would only duplicate it */
 @media (max-width: 767px) {
   .page-header .mode-switch {
@@ -316,7 +312,7 @@
   .sidebar__link {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: center; /* compact icon rail: centered (desktop resets) */
     gap: 0;
     min-height: 44px;
     padding: 0;
@@ -327,10 +323,43 @@
     font-weight: 550;
   }
 
+  /* no underline in any interaction state (global a:hover override) */
+  .sidebar__link:hover,
+  .sidebar__link:focus,
+  .sidebar__link:focus-visible,
+  .sidebar__link:active,
+  .sidebar__link.is-active,
+  .sidebar__link:visited {
+    text-decoration: none;
+  }
+
   .sidebar__link svg {
     flex-shrink: 0;
-    color: var(--ink-500);
   }
+
+  /* colorful rounded-square icon containers (per-item tone) */
+  .nav-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .nav-ico svg {
+    width: 16px;
+    height: 16px;
+    color: inherit;
+  }
+
+  .nav-ico--green { color: #16734a; background: #e7f2ec; }
+  .nav-ico--blue { color: #3478c5; background: #e9f1fa; }
+  .nav-ico--amber { color: #c58a32; background: #f9f1e2; }
+  .nav-ico--violet { color: #8064b5; background: #f1ecf8; }
+  .nav-ico--purple { color: #8055c7; background: #f2ecf9; }
+  .nav-ico--teal { color: #328c89; background: #e6f3f2; }
 
   .sidebar__link:hover {
     background: var(--surface-muted);
@@ -341,9 +370,6 @@
     color: var(--mint-700);
   }
 
-  .sidebar__link.is-active svg {
-    color: var(--mint-700);
-  }
 
   .sidebar__label {
     display: none;
@@ -367,11 +393,18 @@
   .sidebar {
     width: var(--sidebar-width);
     flex: 0 0 var(--sidebar-width);
-    /* white panel inset from the window edges, like the reference */
-    height: calc(100dvh - 16px);
-    margin: 8px;
-    border: 1px solid var(--line-soft);
-    border-radius: 14px;
+    /* Full-height permanent sidebar: flush with the viewport's top, left
+       and bottom edges. No floating-card margins, outer border or rounding.
+       The sticky positioning from the tablet block keeps it in place while
+       the main content scrolls beside it. */
+    height: 100vh;
+    height: 100dvh;
+    top: 0;
+    left: 0;
+    margin: 0;
+    border: none;
+    border-right: 1px solid var(--line-soft);
+    border-radius: 0;
     overflow: hidden;
     padding: 0.9rem 0.65rem 0;
   }
@@ -381,33 +414,30 @@
   }
 
   .sidebar__brand {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.15rem 0.35rem 0.9rem;
+    display: block;
+    /* balanced vertical spacing around the VISIBLE artwork: the clip
+       wrapper below removes the source image's internal blank margins */
+    padding: 10px 0.35rem 8px;
   }
 
-  .sidebar__brand-mark {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    flex-shrink: 0;
+  /* clip wrapper measured from the source (2172x724, displayed at 209px =
+     scale 0.0962): blank margins top 140px/bottom 110px/left 149px/right
+     134px -> 13.5/10.6/14.3/12.9 px displayed. The wrapper shows only the
+     artwork box (182x46 displayed); the img is pulled by the blank margins.
+     The full artwork stays visible; nothing is cropped but blank space. */
+  .sidebar__brand-logo-clip {
+    width: 182px;
+    height: 46px;
+    overflow: hidden;
   }
 
-  .sidebar__brand-name {
-    display: flex;
-    flex-direction: column;
-    font-size: 0.84rem;
-    line-height: 1.25;
-    color: var(--ink-900);
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-
-  .sidebar__brand-name small {
-    color: var(--ink-500);
-    font-weight: 550;
-    font-size: 0.84rem;
+  .sidebar__brand-logo {
+    display: block;
+    width: 209px;
+    max-width: none;
+    height: auto;
+    margin: -13.5px 0 0 -14.3px;
+    object-fit: contain;
   }
 
   .sidebar__nav {
@@ -429,14 +459,28 @@
   }
 
   /* bottom illustration: anchored to the sidebar bottom, full width,
-   * artwork scaled up without distortion (never crops the Cairo Tower) */
+   * artwork scaled up without distortion (never crops the Cairo Tower).
+   * Square source (1:1): at the full sidebar width the height is 236px,
+   * inside the 320px max-height, so contain leaves it undistorted.
+   * Bottom corners rounded only (design radius). */
+  /* illustration: natural aspect ratio, anchored to the bottom of the white
+   * sidebar surface (margin-top: auto pushes it down after the nav), nearly
+   * the full inner sidebar width, full-bleed to the side edges. The panel's
+   * overflow:hidden + border-radius clip the bottom corners to match the
+   * sidebar shape. The top edge fades out (mask) so the image's own opaque
+   * sky never shows a rectangular boundary against the white panel. */
   .sidebar__illustration {
+    display: block;
     width: calc(100% + 1.3rem); /* full-bleed to the sidebar edges */
-    max-height: 320px;
+    max-width: none; /* override the global img{max-width:100%} clamp that
+                        otherwise leaves a 21px white strip on the right */
+    height: auto;
+    margin: 12px -0.65rem 0; /* extend to the side edges */
+    margin-top: auto; /* anchor to the bottom of the sidebar */
     object-fit: contain;
-    object-position: left bottom;
-    margin: 0 -0.65rem; /* extend to the side edges */
-    margin-top: 0.75rem;
+    object-position: bottom left;
     border-radius: 0;
+    mask-image: linear-gradient(to top, #000 70%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, #000 70%, transparent 100%);
   }
 }
