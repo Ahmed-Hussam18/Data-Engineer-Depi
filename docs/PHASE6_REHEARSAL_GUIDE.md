@@ -107,7 +107,10 @@ Azure raw upload (`dags/`, `src/quality/checks.py`, `src/common/ops_log.py`,
 4. Grafana (`http://localhost:3000`): Economic Analytics + Pipeline Health
    dashboards.
 5. Close with known limitations (short collection window, CBE gaps,
-   correlation ≠ causation disclaimer, AI Assistant honest placeholder).
+   correlation ≠ causation disclaimer) and demo the **AI Assistant** in
+   Live Mode (real Groq-backed answers from the platform's serving data,
+   optionally with a chart) and in Demo Mode (labeled predefined
+   scenarios).
 
 ---
 
@@ -115,11 +118,17 @@ Azure raw upload (`dags/`, `src/quality/checks.py`, `src/common/ops_log.py`,
 
 - **Live/Demo honesty:** Live never silently falls back to Demo; the API
   labels the serving database on every response (`X-Data-Source`).
-- **Testing:** backend 356 passed / 9 skipped; frontend 102 passed; CI 4
-  workflow jobs; browser acceptance at six viewport widths.
+- **Testing:** CI runs four workflow jobs (backend pytest incl. a live
+  Docker failover exercise, fresh-checkout, frontend, airflow regression
+  tests) — quote the green results of the latest run rather than fixed
+  totals. Browser acceptance at six viewport widths.
 - **Missing observations** are gaps / "N/A", never zeros.
-- AI Assistant: interactive chat UI with clearly labeled predefined Demo
-  scenarios; **no AI backend endpoint exists yet** — state this openly.
+- **AI Assistant:** in Live Mode a real Groq-backed assistant answers from
+  the platform's own serving data (allowlisted read-only tools, optional
+  charts); in Demo Mode it serves clearly labeled predefined scenarios.
+  The Groq API key must be configured on the backend (`GROQ_API_KEY` in
+  `.env`) — it is never shown during the presentation and never reaches
+  the frontend.
 
 > Checklist 8.11 (presentation rehearsal) can be marked complete only after
 > this rehearsal actually takes place with the team.
