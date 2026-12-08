@@ -1,6 +1,11 @@
 # secrets
 .env
 
+# vercel CLI local project links
+.vercel/
+# neonctl local project link (contains only the org id, still local state)
+.neon
+
 # python
 __pycache__/
 *.pyc
@@ -33,3 +38,5 @@ frontend/screenshots/
 # blanket 'scripts/' rule, so re-include the frontend tooling explicitly.
 !frontend/scripts/
 !frontend/tests/scripts/
+.vercel
+.env*
