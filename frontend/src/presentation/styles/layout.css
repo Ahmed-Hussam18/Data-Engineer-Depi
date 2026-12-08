@@ -485,6 +485,36 @@
   }
 }
 
+/* ---------- desktop / laptop: 80% visual scale ----------
+ * The whole UI renders at 80% on desktop and laptop screens only (the
+ * project's desktop breakpoint, >=1025px); mobile and tablet stay at 100%.
+ * `zoom` scales LAYOUT (unlike transform, which would turn the sticky
+ * sidebar and fixed elements into descendants of a transformed box), so
+ * proportions, scrolling and positioning stay intact. The browser zoom
+ * level itself is not touched.
+ * Elements sized against the viewport in dvh must be divided by the scale,
+ * otherwise they would render at 80% of the screen height. */
+@media (min-width: 1025px) {
+  html {
+    zoom: 0.8;
+  }
+
+  .app-shell {
+    min-height: calc(100dvh / 0.8);
+  }
+
+  .sidebar {
+    height: calc(100dvh / 0.8);
+  }
+
+  /* Assistant route: the workspace is exactly one viewport tall; keep it
+   * filling the real viewport (visualViewport value on mobile keyboards is
+   * irrelevant at desktop widths but the variable is still set). */
+  body.assistant-route .app-shell {
+    height: calc(var(--assistant-vvh, 100dvh) / 0.8);
+  }
+}
+
 /* ---------- AI Assistant route: full-height chat layout (scoped) ----------
  * The Assistant page marks its route with body.assistant-route (added/removed
  * by AssistantPage). These rules ONLY apply while that class is present, so
