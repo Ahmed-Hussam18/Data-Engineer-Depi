@@ -12,8 +12,8 @@
   "version": 2,
   "refresh": "5m",
   "time": {
-    "from": "2026-10-20T00:00:00",
-    "to": "now-18d"
+    "from": "now-1y",
+    "to": "now"
   },
   "panels": [
     {
@@ -238,7 +238,8 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
+      },
+      "timeFrom": "now-48d"
     },
     {
       "id": 6,
@@ -254,7 +255,6 @@
         "w": 24,
         "h": 9
       },
-      "timeFrom": "now-3y",
       "targets": [
         {
           "refId": "A",
@@ -281,7 +281,8 @@
           "mode": "multi"
         }
       },
-      "description": "Each series rebased to 100 at its own first day in the selected range. USD and gold come straight from serving.v_fx_gold_daily, independent of the basket index dates (shown as gaps if the index ends earlier)."
+      "description": "Each series rebased to 100 at its own first day in the selected range. USD and gold come straight from serving.v_fx_gold_daily, independent of the basket index dates (shown as gaps if the index ends earlier).",
+      "timeFrom": "now-3y"
     },
     {
       "id": 7,
@@ -473,7 +474,6 @@
         "w": 8,
         "h": 8
       },
-      "timeFrom": "now-22y",
       "targets": [
         {
           "refId": "A",
@@ -502,7 +502,8 @@
           "mode": "single"
         }
       },
-      "description": "Central Bank of Egypt urban consumer price index (base 2018/19 = 100). Monthly series from the official CBE workbook (source: official_file), loaded manually. Genuine gaps stay empty - nothing is interpolated."
+      "description": "Central Bank of Egypt urban consumer price index (base 2018/19 = 100). Monthly series from the official CBE workbook (source: official_file), loaded manually. Genuine gaps stay empty - nothing is interpolated.",
+      "timeFrom": "now-22y"
     },
     {
       "id": 11,
@@ -518,7 +519,6 @@
         "w": 8,
         "h": 8
       },
-      "timeFrom": "now-22y",
       "targets": [
         {
           "refId": "A",
@@ -547,7 +547,8 @@
           "mode": "single"
         }
       },
-      "description": "Urban CPI year-over-year change in %, computed by the pipeline from the official CBE index (source: official_file, monthly). Written only for months that have the same month of the previous year - never fabricated."
+      "description": "Urban CPI year-over-year change in %, computed by the pipeline from the official CBE index (source: official_file, monthly). Written only for months that have the same month of the previous year - never fabricated.",
+      "timeFrom": "now-22y"
     },
     {
       "id": 12,
