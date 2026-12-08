@@ -103,8 +103,18 @@ for (const width of WIDTHS) {
     if (route === "/prices") {
       const rows = await page.locator(".data-table tbody tr").count();
       check(`${label} prices rows rendered`, rows === 15, `got ${rows}`);
+      // A valid price on the latest observation is always displayed: the
+      // salt product's latest observation is 10 days before the demo end,
+      // so it must show its real price instead of a "No recent price" badge.
       const noRecent = await page.locator(".badge--warn", { hasText: "No recent price" }).count();
-      check(`${label} 'No recent price' state`, noRecent >= 1, `got ${noRecent}`);
+      check(`${label} no 'No recent price' for a valid price`, noRecent === 0, `got ${noRecent}`);
+      const saltPrice = await page.evaluate(() => {
+        const row = [...document.querySelectorAll("tbody tr")].find((tr) =>
+          tr.textContent.includes("Salt"),
+        );
+        return row?.querySelectorAll("td")[2]?.textContent ?? "";
+      });
+      check(`${label} salt shows its real price`, /EGP/.test(saltPrice), saltPrice);
     }
 
     // reference design shell: pale-green canvas everywhere + Cairo

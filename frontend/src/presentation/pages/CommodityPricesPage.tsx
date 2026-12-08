@@ -4,22 +4,22 @@
  * product's history chart and period stats.
  *
  * Missing-data rules (applied in both modes):
- * - a product whose latest observation is older than the recency window
- *   shows "No recent price" (never "Out of stock" — availability is not
- *   invented);
- * - null prices show "N/A", never 0.
+ * - the price of the LATEST observation is displayed whenever that
+ *   observation has a valid price (its own observation date is the
+ *   "Last observed" date);
+ * - if the latest observation has no price, the most recent historical
+ *   observation with a valid price is displayed as a "Historical" price
+ *   (with that observation's date);
+ * - if no valid price exists at all, "—" is shown (never "No recent
+ *   price", never 0).
  */
 import { useMemo, useState } from "react";
+import type { LatestPrice, PriceHistoryPoint } from "../../domain/models";
 import {
   useLatestPrices,
   useProductHistory,
 } from "../../application/usePlatformData";
-import {
-  RECENT_PRICE_MAX_AGE_DAYS,
-  hasRecentPrice,
-  mean,
-  sliceLastDays,
-} from "../../domain/calculations";
+import { mean, sliceLastDays } from "../../domain/calculations";
 import { formatDate, formatEgp, formatValue } from "../../domain/format";
 import { LineChart } from "../components/LineChart";
 import { ModeSwitch } from "../components/ModeSwitch";
@@ -31,19 +31,175 @@ const PERIODS = [
   { label: "1Y", days: 365 },
 ] as const;
 
+/** Shared column structure for the Commodity Prices table (colgroup +
+ * table-layout: fixed — see .data-table--prices in components.css). */
+const TABLE_COLGROUP = (
+  <>
+    <col style={{ width: "26%" }} />
+    <col style={{ width: "14%" }} />
+    <col style={{ width: "12%" }} />
+    <col style={{ width: "12%" }} />
+    <col style={{ width: "16%" }} />
+    <col style={{ width: "10%" }} />
+  </>
+);
+
+interface ProductRowProps {
+  row: LatestPrice;
+  isSelected: boolean;
+  onSelect: (productId: string) => void;
+}
+
+/**
+ * Most recent observation that has a usable price, or null.
+ * Pure and order-independent (compares dates), so it behaves identically
+ * for Live and Demo history payloads and is directly testable.
+ */
+export function latestValidObservation(
+  history: PriceHistoryPoint[],
+): PriceHistoryPoint | null {
+  let last: PriceHistoryPoint | null = null;
+  for (const point of history) {
+    if (point.price === null) continue;
+    if (last === null || point.price_date > last.price_date) last = point;
+  }
+  return last;
+}
+
+/**
+ * Row for a product whose LATEST observation has a valid price: the price
+ * and its observation date are shown as-is (no recency gate — the
+ * observation's own date is the "Last observed" date).
+ */
+export function SimpleProductRow({ row, isSelected, onSelect }: ProductRowProps) {
+  return (
+    <tr
+      className="is-link"
+      onClick={() => onSelect(row.product_id)}
+      title="Show price history"
+    >
+      <td data-label="Product">
+        <strong>{row.product_name}</strong>
+        {isSelected ? (
+          <span className="badge badge--info" style={{ marginLeft: "0.4rem" }}>
+            selected
+          </span>
+        ) : null}
+      </td>
+      <td data-label="Category">{row.category}</td>
+      <td data-label="Price" className="num">
+        {formatEgp(row.price)}
+      </td>
+      <td data-label="Unit price" className="num">
+        {row.unit_price === null ? "N/A" : formatEgp(row.unit_price)}
+      </td>
+      <td data-label="Last observed">{formatDate(row.price_date)}</td>
+      <td data-label="Source">{row.source}</td>
+    </tr>
+  );
+}
+
+/**
+ * Row for a product whose latest observation has NO price: the display
+ * falls back to the most recent historical observation that has a valid
+ * price (rule 2). That historical price is marked "Historical" and the
+ * "Last observed" date is the historical observation's date. If no
+ * historical price exists, "—" is shown (never "No recent price").
+ *
+ * Pure (history passed in) so it renders in tests without a data layer;
+ * the container below owns the useProductHistory hook.
+ */
+export function HistoricalPriceRow({
+  row,
+  isSelected,
+  onSelect,
+  history,
+  historyLoading = false,
+}: ProductRowProps & {
+  history: PriceHistoryPoint[];
+  historyLoading?: boolean;
+}) {
+  const last = latestValidObservation(history);
+  return (
+    <tr
+      className="is-link"
+      onClick={() => onSelect(row.product_id)}
+      title="Show price history"
+    >
+      <td data-label="Product">
+        <strong>{row.product_name}</strong>
+        {isSelected ? (
+          <span className="badge badge--info" style={{ marginLeft: "0.4rem" }}>
+            selected
+          </span>
+        ) : null}
+      </td>
+      <td data-label="Category">{row.category}</td>
+      <td data-label="Price" className="num">
+        {historyLoading ? (
+          <span role="status">Loading history…</span>
+        ) : last ? (
+          <>
+            {formatEgp(last.price)}
+            <span
+              className="badge badge--muted"
+              style={{ marginLeft: "0.4rem" }}
+              title="Historical price — from the product's most recent observation with a value"
+            >
+              Historical
+            </span>
+          </>
+        ) : (
+          <span title="No valid price available for this product">
+            —
+          </span>
+        )}
+      </td>
+      <td data-label="Unit price" className="num">
+        {historyLoading || !last || last.unit_price === null
+          ? "N/A"
+          : formatEgp(last.unit_price)}
+      </td>
+      <td data-label="Last observed">
+        {formatDate(last ? last.price_date : row.price_date)}
+      </td>
+      <td data-label="Source">{row.source}</td>
+    </tr>
+  );
+}
+
+/** Container: fetches the product's history for the active mode. */
+function HistoricalPriceRowContainer(props: ProductRowProps) {
+  const history = useProductHistory(props.row.product_id);
+  return (
+    <HistoricalPriceRow
+      {...props}
+      history={history.data ?? []}
+      historyLoading={history.loading}
+    />
+  );
+}
+
+/** Row dispatcher: normal rows when a price exists, historical fallback otherwise. */
+function ProductRow(props: ProductRowProps) {
+  if (props.row.price !== null) {
+    return (
+      <SimpleProductRow
+        row={props.row}
+        isSelected={props.isSelected}
+        onSelect={props.onSelect}
+      />
+    );
+  }
+  return <HistoricalPriceRowContainer {...props} />;
+}
+
 export function CommodityPricesPage() {
   const prices = useLatestPrices();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [periodDays, setPeriodDays] = useState<number>(90);
-
-  // The reference date is the most recent observation in the dataset, so
-  // the recency rule works identically for live data (today) and demo data.
-  const referenceDate = useMemo(() => {
-    const dates = (prices.data ?? []).map((p) => p.price_date).sort();
-    return dates[dates.length - 1] ?? "";
-  }, [prices.data]);
 
   const categories = useMemo(
     () =>
@@ -139,7 +295,8 @@ export function CommodityPricesPage() {
           <EmptyState message="No products match the current filters." />
         ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table data-table--prices">
+              <colgroup>{TABLE_COLGROUP}</colgroup>
               <thead>
                 <tr>
                   <th scope="col">Product</th>
@@ -151,46 +308,14 @@ export function CommodityPricesPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => {
-                  const recent = hasRecentPrice(
-                    row.price_date,
-                    referenceDate,
-                    RECENT_PRICE_MAX_AGE_DAYS,
-                  );
-                  const selected = row.product_id === effectiveSelectedId;
-                  return (
-                    <tr
-                      key={`${row.product_id}-${row.source}`}
-                      className="is-link"
-                      onClick={() => setSelectedId(row.product_id)}
-                      title="Show price history"
-                    >
-                      <td data-label="Product">
-                        <strong>{row.product_name}</strong>
-                        {selected ? (
-                          <span className="badge badge--info" style={{ marginLeft: "0.4rem" }}>
-                            selected
-                          </span>
-                        ) : null}
-                      </td>
-                      <td data-label="Category">{row.category}</td>
-                      <td data-label="Price" className="num">
-                        {row.price === null ? (
-                          "N/A"
-                        ) : recent ? (
-                          formatEgp(row.price)
-                        ) : (
-                          <span className="badge badge--warn">No recent price</span>
-                        )}
-                      </td>
-                      <td data-label="Unit price" className="num">
-                        {row.unit_price === null ? "N/A" : formatEgp(row.unit_price)}
-                      </td>
-                      <td data-label="Last observed">{formatDate(row.price_date)}</td>
-                      <td data-label="Source">{row.source}</td>
-                    </tr>
-                  );
-                })}
+                {filtered.map((row) => (
+                  <ProductRow
+                    key={`${row.product_id}-${row.source}`}
+                    row={row}
+                    isSelected={row.product_id === effectiveSelectedId}
+                    onSelect={setSelectedId}
+                  />
+                ))}
               </tbody>
             </table>
           </div>
