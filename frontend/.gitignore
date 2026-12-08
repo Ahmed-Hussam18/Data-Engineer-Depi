@@ -6,3 +6,5 @@ screenshots
 .DS_Store
 *.tsbuildinfo
 design-reference/crops/
+.vercel
+.env*

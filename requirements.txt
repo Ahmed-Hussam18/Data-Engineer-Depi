@@ -1,0 +1,7 @@
+# Root-level dependencies for the Vercel Python runtime.
+# Mirrors api/requirements.txt (the Docker image keeps using the same file):
+# the runtime installs packages from requirements.txt at the project root.
+fastapi
+uvicorn[standard]
+psycopg2-binary
+groq
