@@ -114,7 +114,11 @@ export function HistoricalPriceRow({
   isSelected,
   onSelect,
   history,
-}: ProductRowProps & { history: PriceHistoryPoint[] }) {
+  historyLoading = false,
+}: ProductRowProps & {
+  history: PriceHistoryPoint[];
+  historyLoading?: boolean;
+}) {
   const last = latestValidObservation(history);
   return (
     <tr
@@ -132,7 +136,9 @@ export function HistoricalPriceRow({
       </td>
       <td data-label="Category">{row.category}</td>
       <td data-label="Price" className="num">
-        {last ? (
+        {historyLoading ? (
+          <span role="status">Loading history…</span>
+        ) : last ? (
           <>
             {formatEgp(last.price)}
             <span
@@ -150,13 +156,9 @@ export function HistoricalPriceRow({
         )}
       </td>
       <td data-label="Unit price" className="num">
-        {last
-          ? last.unit_price === null
-            ? "N/A"
-            : formatEgp(last.unit_price)
-          : row.unit_price === null
-            ? "N/A"
-            : formatEgp(row.unit_price)}
+        {historyLoading || !last || last.unit_price === null
+          ? "N/A"
+          : formatEgp(last.unit_price)}
       </td>
       <td data-label="Last observed">
         {formatDate(last ? last.price_date : row.price_date)}
@@ -169,7 +171,13 @@ export function HistoricalPriceRow({
 /** Container: fetches the product's history for the active mode. */
 function HistoricalPriceRowContainer(props: ProductRowProps) {
   const history = useProductHistory(props.row.product_id);
-  return <HistoricalPriceRow {...props} history={history.data ?? []} />;
+  return (
+    <HistoricalPriceRow
+      {...props}
+      history={history.data ?? []}
+      historyLoading={history.loading}
+    />
+  );
 }
 
 /** Row dispatcher: normal rows when a price exists, historical fallback otherwise. */

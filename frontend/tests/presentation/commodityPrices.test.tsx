@@ -192,9 +192,10 @@ describe("HistoricalPriceRow", () => {
   it("never turns unit_price into the displayed package price", () => {
     // latest has no price but a unit price; no history exists at all
     const html = renderRow(latest({ price: null, unit_price: 13.57 }), []);
-    // the unit price stays in its own column, the price column is "—"
-    expect(html).toContain("EGP 13.57"); // unit price column
-    expect(html).toContain("—"); // price column, not a fabricated total
+    // No valid observation exists, so neither price column gets a stale value.
+    expect(html).not.toContain("EGP 13.57");
+    expect(html).toContain('data-label="Unit price" class="num">N/A</td>');
+    expect(html).toContain("—");
     const priceCell = html.match(/<td[^>]*data-label="Price"[^>]*>(.*?)<\/td>/)?.[1] ?? "";
     expect(priceCell).not.toContain("EGP");
   });
@@ -209,6 +210,26 @@ describe("HistoricalPriceRow", () => {
   });
 });
 
+describe("HistoricalPriceRow loading", () => {
+  it("shows loading instead of claiming no valid price before history arrives", () => {
+    const html = renderToStaticMarkup(
+      <table>
+        <tbody>
+          <HistoricalPriceRow
+            row={latest({ price: null, unit_price: 13.57 })}
+            isSelected={false}
+            onSelect={() => {}}
+            history={[]}
+            historyLoading
+          />
+        </tbody>
+      </table>,
+    );
+    expect(html).toContain("Loading history");
+    expect(html).not.toContain("No valid price available");
+    expect(html).not.toContain("EGP 13.57");
+  });
+});
 describe("SimpleProductRow", () => {
   it("displays a valid latest price even when the observation is older than 7 days", () => {
     // 2025-01-01 is far beyond any recency window: the price must still show.
