@@ -321,6 +321,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Commodity Prices table: fixed column layout (colgroup in the JSX)
+ * so every header sits directly above its column's values; text wraps
+ * inside cells instead of pushing neighbouring columns. Scoped to this
+ * table only — other .data-table users are unaffected. The doubled class
+ * outranks the generic .data-table th/td rules (which keep nowrap). */
+.data-table--prices {
+  table-layout: fixed;
+}
+
+.data-table.data-table--prices th,
+.data-table.data-table--prices td {
+  white-space: normal;
+}
+
+/* Numeric columns: header and cells share the same alignment.
+   The generic rule below only targets `td`, which left the Price /
+   Unit price headers left-aligned above right-aligned values. */
+.data-table--prices th.num,
+.data-table--prices td.num {
+  text-align: right;
+}
+
+/* Remaining Commodity Prices columns keep header + values consistent:
+   Product, Category, Last observed and Source are all left-aligned
+   (they already inherit that from .data-table th/td). */
+
 .data-table th,
 .data-table td {
   text-align: left;
