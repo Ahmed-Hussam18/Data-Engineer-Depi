@@ -238,7 +238,8 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
+      },
+      "timeFrom": "now-48d"
     },
     {
       "id": 6,
@@ -281,7 +282,7 @@
         }
       },
       "description": "Each series rebased to 100 at its own first day in the selected range. USD and gold come straight from serving.v_fx_gold_daily, independent of the basket index dates (shown as gaps if the index ends earlier).",
-      "timeFrom": "now-2y"
+      "timeFrom": "now-3y"
     },
     {
       "id": 7,
