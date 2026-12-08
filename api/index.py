@@ -10,6 +10,6 @@ import sys
 
 sys.path.append(os.path.dirname(__file__))
 
-from main import app  # noqa: E402,F401
+from main import app
 
 __all__ = ["app"]
