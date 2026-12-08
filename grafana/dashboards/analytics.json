@@ -56,7 +56,8 @@
         "colorMode": "value",
         "graphMode": "area",
         "textMode": "auto"
-      }
+      },
+      "timeFrom": "now-48d",
     },
     {
       "id": 2,
